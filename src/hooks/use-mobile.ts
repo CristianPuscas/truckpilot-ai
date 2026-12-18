@@ -1,6 +1,8 @@
 import * as React from "react"
 
-const MOBILE_BREAKPOINT = 768
+// TruckPilot: sidebar becomes a sheet below 900 px (tablet portrait, e.g. 768/820),
+// an icon rail at 900–1279 px and expanded from 1280 px (see sidebar-shell.tsx).
+const MOBILE_BREAKPOINT = 900
 const QUERY = `(max-width: ${MOBILE_BREAKPOINT - 1}px)`
 
 function subscribe(onChange: () => void) {

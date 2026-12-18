@@ -7,9 +7,14 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "test:db": "SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io SUPABASE_TELEMETRY_DISABLED=1 supabase test db",
+    "db:reset": "SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io SUPABASE_TELEMETRY_DISABLED=1 supabase db reset",
+    "db:types": "SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io SUPABASE_TELEMETRY_DISABLED=1 supabase gen types typescript --local --schema public > src/lib/supabase/database.types.ts",
+    "bootstrap:admin": "tsx scripts/bootstrap-admin.ts",
+    "seed:demo-users": "tsx scripts/seed-demo-users.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
@@ -17,6 +22,7 @@
     "@hookform/resolvers": "^7.0.22",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
+    "@tanstack/react-table": "^9.3.1",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
     "cn": "^0.5.2",
@@ -44,8 +50,10 @@
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "fast-check": "^5.0.1",
     "supabase": "^3.7.0",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.16",
     "typescript": "^5",
     "vite-tsconfig-paths": "^6.1.1",
     "vitest": "^5.1.2"

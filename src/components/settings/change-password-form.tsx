@@ -1,0 +1,89 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { changePasswordSchema, type ChangePasswordInput } from "@/lib/validation/auth";
+import { applyServerFieldErrors } from "@/lib/validation/form-errors";
+import { changeMyPassword } from "@/server/actions/profile";
+
+import { PasswordInput } from "./password-input";
+import { PasswordRequirements } from "./password-requirements";
+
+const EMPTY: ChangePasswordInput = { currentPassword: "", password: "", confirmPassword: "" };
+
+export function ChangePasswordForm() {
+  const form = useForm<ChangePasswordInput>({
+    resolver: zodResolver(changePasswordSchema),
+    defaultValues: EMPTY,
+  });
+  const password = useWatch({ control: form.control, name: "password" });
+
+  async function onSubmit(values: ChangePasswordInput) {
+    const result = await changeMyPassword(values);
+    if (result.ok) {
+      toast.success("Password changed");
+      form.reset(EMPTY);
+    } else {
+      const applied = applyServerFieldErrors(form.setError, result.error, [
+        "currentPassword",
+        "password",
+        "confirmPassword",
+      ]);
+      if (!applied) toast.error(result.error.message);
+    }
+  }
+
+  return (
+    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-6">
+      <FieldGroup>
+        <Controller
+          name="currentPassword"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="pw-current">Current password</FieldLabel>
+              <PasswordInput {...field} id="pw-current" autoComplete="current-password" aria-invalid={fieldState.invalid} />
+              {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
+            </Field>
+          )}
+        />
+        <div className="grid gap-6 md:grid-cols-2">
+          <Controller
+            name="password"
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="pw-new">New password</FieldLabel>
+                <PasswordInput {...field} id="pw-new" autoComplete="new-password" aria-invalid={fieldState.invalid} />
+                {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
+              </Field>
+            )}
+          />
+          <Controller
+            name="confirmPassword"
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="pw-confirm">Confirm new password</FieldLabel>
+                <PasswordInput {...field} id="pw-confirm" autoComplete="new-password" aria-invalid={fieldState.invalid} />
+                {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
+              </Field>
+            )}
+          />
+        </div>
+        <PasswordRequirements value={password ?? ""} />
+      </FieldGroup>
+      <div className="flex justify-end">
+        <Button type="submit" disabled={form.formState.isSubmitting}>
+          {form.formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : null}
+          Update password
+        </Button>
+      </div>
+    </form>
+  );
+}
