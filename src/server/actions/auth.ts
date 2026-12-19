@@ -2,7 +2,10 @@
 
 import { redirect } from "next/navigation";
 
-import { createClient } from "@/lib/supabase/server";
+import { logAuditEvent } from "@/lib/auth/audit";
+import { mustChangePasswordFromClaims } from "@/lib/auth/claims";
+import { TEMPORARY_PASSWORD_PATH } from "@/lib/auth/session";
+import { createClient, type ServerSupabaseClient } from "@/lib/supabase/server";
 import { fail, ok, validationFailure, type ActionResult } from "@/lib/utils/action-result";
 import { safeRedirectPath } from "@/lib/utils/safe-redirect";
 import {
@@ -13,8 +16,8 @@ import {
   type LoginInput,
   type SetPasswordInput,
 } from "@/lib/validation/auth";
-import { logAuditEvent } from "@/lib/auth/audit";
 import { appUrl } from "@/server/env";
+import { clearMustChangePassword } from "@/server/services/temporary-password";
 
 const INACTIVE_MESSAGE =
   "This account is deactivated or has no access to TruckPilot AI. Contact your administrator.";
@@ -61,10 +64,30 @@ export async function signIn(input: LoginInput): Promise<ActionResult> {
     context: { method: "password" },
   });
 
-  if (data.user.user_metadata?.must_change_password === true) {
-    redirect("/set-password?reason=temporary");
-  }
+  if (mustChangePasswordFromClaims(data.user)) redirect(TEMPORARY_PASSWORD_PATH);
   redirect(safeRedirectPath(next, "/dashboard"));
+}
+
+/**
+ * Clears `app_metadata.must_change_password` (service role: the user can't
+ * write app_metadata), then refreshes the session so the new JWT, and the
+ * requireStaff() check that reads it, no longer carry the flag.
+ */
+async function clearTemporaryPasswordFlag(
+  supabase: ServerSupabaseClient,
+  userId: string,
+): Promise<boolean> {
+  const cleared = await clearMustChangePassword(userId);
+  if (!cleared.ok) {
+    console.warn(`[auth] clearing must_change_password failed: ${cleared.code}`);
+    return false;
+  }
+  const { error: refreshError } = await supabase.auth.refreshSession();
+  if (refreshError) {
+    console.warn(`[auth] session refresh after password set failed: ${refreshError.code ?? refreshError.status}`);
+    return false;
+  }
+  return true;
 }
 
 /** Signs the current user out and returns to the login page. */
@@ -112,10 +135,7 @@ export async function setPassword(input: SetPasswordInput): Promise<ActionResult
     return fail("FORBIDDEN", "Your link has expired. Request a new password reset link.");
   }
 
-  const { error } = await supabase.auth.updateUser({
-    password: parsed.data.password,
-    data: { must_change_password: false },
-  });
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) {
     if (error.code === "same_password") {
       return fail("VALIDATION", "Choose a password different from your current one.", {
@@ -132,6 +152,13 @@ export async function setPassword(input: SetPasswordInput): Promise<ActionResult
   }
 
   await logAuditEvent(supabase, "auth.password_set", { table: "profiles", recordId: userId });
+
+  if (mustChangePasswordFromClaims(claimsData?.claims)) {
+    const cleared = await clearTemporaryPasswordFlag(supabase, userId);
+    if (!cleared) {
+      return fail("UNKNOWN", "Your password was changed, but we couldn't finish signing you in. Try again.");
+    }
+  }
 
   const { data: profile } = await supabase
     .from("profiles")

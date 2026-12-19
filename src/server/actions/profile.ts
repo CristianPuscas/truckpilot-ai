@@ -52,10 +52,7 @@ export async function changeMyPassword(input: ChangePasswordInput): Promise<Acti
     });
   }
 
-  const { error } = await supabase.auth.updateUser({
-    password: parsed.data.password,
-    data: { must_change_password: false },
-  });
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) {
     if (error.code === "same_password" || error.code === "weak_password") {
       const message =

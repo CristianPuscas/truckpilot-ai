@@ -1,6 +1,10 @@
-import { CalendarClock, Check } from "lucide-react";
+import { ArrowLeft, CalendarClock, Check } from "lucide-react";
+import Link from "next/link";
+import type { ReactNode } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { getNavItem } from "./nav-config";
@@ -79,6 +83,69 @@ export function ModulePlaceholderSkeleton() {
           <Skeleton className="h-5 w-64" />
           <Skeleton className="h-4 w-96 max-w-full" />
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Detail route for a real record whose module ships later (e.g. a driver
+ * linked from a notification). Shows the record's identity from the DB and
+ * an honest "arrives in Phase N" state; the only action is a real link back.
+ */
+export function RecordPlaceholder({
+  href,
+  title,
+  meta,
+  emptyTitle,
+  emptyDescription,
+}: {
+  /** Owning module (nav item): drives the eyebrow, icon, phase and back link. */
+  href: string;
+  title: ReactNode;
+  /** Short identity line under the title, from the DB record. */
+  meta?: ReactNode;
+  emptyTitle: string;
+  emptyDescription: string;
+}) {
+  const item = getNavItem(href);
+  return (
+    <>
+      <PageHeader
+        eyebrow={item.title}
+        title={title}
+        description={meta}
+        actions={
+          <Button asChild variant="outline" size="sm">
+            <Link href={item.href}>
+              <ArrowLeft aria-hidden />
+              Back to {item.title}
+            </Link>
+          </Button>
+        }
+      />
+      <EmptyState
+        variant="card"
+        icon={item.icon}
+        title={emptyTitle}
+        description={emptyDescription}
+      />
+    </>
+  );
+}
+
+export function RecordPlaceholderSkeleton() {
+  return (
+    <div aria-busy aria-label="Loading">
+      <div className="space-y-2 pb-6">
+        <Skeleton className="h-3 w-24" />
+        <Skeleton className="h-7 w-56" />
+        <Skeleton className="h-4 w-40" />
+      </div>
+      <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed bg-card px-6 py-16">
+        <Skeleton className="size-10 rounded-lg" />
+        <Skeleton className="h-4 w-56" />
+        <Skeleton className="h-4 w-80 max-w-full" />
       </div>
     </div>
   );

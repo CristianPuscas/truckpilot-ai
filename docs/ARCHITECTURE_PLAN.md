@@ -56,6 +56,9 @@ Browser ──► src/proxy.ts
                    • await supabase.auth.getClaims()  (verifies JWT; refreshes tokens → writes Set-Cookie)
                    • no claims & path not public → redirect /login?next=<path>
                    • claims & path is /login → redirect /dashboard
+                   • claims.app_metadata.app_role may not open the path (rolesForPath in nav-config.ts)
+                     → rewrite to /access-denied with HTTP 403, URL unchanged (document requests only;
+                     HTTP-status layer: with Cache Components a page-level forbidden() streams after a 200 shell)
                    • NO database reads here (optimistic check only, per Next docs)
               matcher: all paths except _next/static, _next/image, favicon, images, /auth/confirm is public
 
@@ -65,7 +68,8 @@ Server Component / Server Action / Route Handler
          • const { data } = await supabase.auth.getClaims()  → userId (fallback getUser() if getClaims unavailable; NEVER trust getSession() server-side)
          • select id, email, full_name, role, is_active from profiles where id = userId   (RLS: own row readable)
          • returns StaffSession { userId, email, fullName, role } | null
-   └─ requireStaff(): null → redirect('/login'); is_active=false → signOut + redirect('/login?error=inactive')
+   └─ requireStaff(): null → redirect('/login'); is_active=false → signOut + redirect('/login?error=inactive');
+                      JWT app_metadata.must_change_password → redirect('/set-password?reason=temporary')
    └─ requireRole(roles): role ∉ roles → forbidden() if authInterrupts enabled, else redirect('/dashboard?error=forbidden')
    └─ queries/actions use the SAME request-scoped supabase client → PostgREST with user JWT → RLS evaluates app.is_staff()/app.has_role()
 ```
@@ -753,7 +757,7 @@ create policy docs_delete on storage.objects for delete to authenticated
 | drivers_on_duty | active drivers with `activity_state in ('driving','on_duty')` (also returned split as `drivers_driving` and `drivers_on_duty_not_driving`) |
 | drivers_sleeper | active drivers with `activity_state = 'sleeper'` |
 | drivers_on_break | active drivers with `activity_state = 'on_break'` |
-| hos_warnings | active drivers whose `v_driver_hos_latest.alert_level in ('warning','out_of_hours','violation')` and `computed_at > now() - interval '30 minutes'`. Also returns `hos_engine_active` = whether any snapshot exists. |
+| hos_warnings | active drivers whose `v_driver_hos_latest.alert_level in ('warning','out_of_hours','violation')` and `computed_at > now() - interval '30 minutes'`. **`null` (not 0) while `hos_engine_active = false`.** Also returns `hos_engine_active` = whether any snapshot exists. |
 | active_loads | loads with status in active statuses |
 | pending_deliveries | loads with status in `('picked_up','in_transit')` (loaded, not yet delivered). Also `overdue_deliveries` = same set with `delivery_at < now()`. |
 | completed_loads_30d | `status='delivered'` and `actual_delivery_at >= now() - interval '30 days'` |
@@ -763,7 +767,7 @@ create policy docs_delete on storage.objects for delete to authenticated
 | generated_at | `now()` |
 
 - With `p_scope = 'mine'`, every driver-based count filters `dispatcher_id = auth.uid()`, and every load count filters on the current assignment's driver.
-- **Phase 1, before the engine exists:** `hos_warnings = 0` and `hos_engine_active = false`. The UI shows "—" with the tooltip "HOS engine activates in Phase 3". HOS numbers are never approximated in SQL.
+- **Phase 1, before the engine exists:** `hos_warnings = null` (JSON `null`, not `0`: zero would claim "no warnings" without any HOS data) and `hos_engine_active = false`. The UI shows "—" with the tooltip "HOS engine activates in Phase 3". HOS numbers are never approximated in SQL.
 - **Phase 3 onward:** the dashboard query first calls `services/hos.ensureFreshSnapshots({ maxAgeMinutes: 5 })`. It computes active drivers whose snapshot is stale through the engine, writes the snapshots with the service role, then runs the RPC.
 
 ### 4.3 `get_fleet_activity(p_days default 14)` → table
@@ -1162,7 +1166,7 @@ pgTAP tests assert that this map and the RLS matrix agree.
 - `settings/users`: admin only.
   - Table of profiles: name, email, role badge, active, last sign-in.
   - "Invite user" dialog → `src/server/actions/users.ts#inviteUser`: `requireRole(['admin'])` → zod → `admin.auth.admin.inviteUserByEmail(email, { data: { full_name }, redirectTo: APP_URL + '/auth/confirm?next=/set-password' })` → `admin.auth.admin.updateUserById(id, { app_metadata: { app_role } })` → update the profile role and `is_active = true` → audit `user.invited`.
-  - An alternative "create with temporary password" dialog covers environments without SMTP.
+  - An alternative "create with temporary password" dialog covers environments without SMTP. It sets `app_metadata.must_change_password = true` (service-role only, unlike user_metadata); `requireStaff()` sends the user to `/set-password?reason=temporary` until `setPassword` clears the flag (service role) and refreshes the session.
   - Change role, deactivate (also `admin.auth.admin.signOut`/ban) and reactivate. Guard against last-admin removal and against changing your own role.
 - `settings/company`: admin only. Company name, USDOT, MC, home terminal timezone (searchable select), HOS cycle 60/7 or 70/8, day start time, rule toggles (with "requires verification" helper text), warning thresholds, expiry alert days.
 - Queries: `src/server/queries/settings.ts#getCompanySettings`, `users.ts#listStaff`.

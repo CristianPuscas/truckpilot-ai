@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { rolesForRoute } from "@/components/layout/nav-config";
 import { AddUserDialog } from "@/components/settings/add-user-dialog";
 import { UsersTable, type UserRow } from "@/components/settings/users-table";
 import { requireRole } from "@/lib/auth/session";
@@ -11,7 +12,7 @@ import { formatDate, formatTimestamp } from "../_format";
 export const metadata: Metadata = { title: "Users · Settings" };
 
 export default async function UsersSettingsPage() {
-  const staff = await requireRole(["admin"]);
+  const staff = await requireRole(rolesForRoute("/settings/users"));
   const [members, settings] = await Promise.all([listStaff(), getCompanySettings()]);
   const tz = settings?.homeTerminalTimezone ?? "America/Chicago";
 

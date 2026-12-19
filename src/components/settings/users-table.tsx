@@ -43,6 +43,9 @@ type Pending =
   | { kind: "reactivate"; user: UserRow }
   | null;
 
+/** Actions stay visible at the right edge even when the table scrolls horizontally. */
+const STICKY_ACTIONS = "sticky right-0 z-10 border-l bg-card";
+
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "")).toUpperCase() || "?";
@@ -119,9 +122,10 @@ export function UsersTable({
               <TableHead className="pl-4">User</TableHead>
               <TableHead>Role</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead className="hidden md:table-cell">Last sign-in</TableHead>
-              <TableHead className="hidden lg:table-cell">Added</TableHead>
-              <TableHead className="w-12 pr-4">
+              {/* Lower-priority columns give way first so the table fits without scrolling. */}
+              <TableHead className="hidden xl:table-cell">Last sign-in</TableHead>
+              <TableHead className="hidden 2xl:table-cell">Added</TableHead>
+              <TableHead className={cn("w-12 pr-4", STICKY_ACTIONS)}>
                 <span className="sr-only">Actions</span>
               </TableHead>
             </TableRow>
@@ -131,7 +135,7 @@ export function UsersTable({
               const isSelf = user.id === currentUserId;
               const isLastAdmin = user.role === "admin" && user.isActive && activeAdminCount <= 1;
               return (
-                <TableRow key={user.id} className={cn(!user.isActive && "text-muted-foreground")}>
+                <TableRow key={user.id} className={cn("group/row", !user.isActive && "text-muted-foreground")}>
                   <TableCell className="pl-4">
                     <div className="flex items-center gap-3">
                       <span
@@ -143,16 +147,20 @@ export function UsersTable({
                       >
                         {initials(user.fullName)}
                       </span>
-                      <div className="min-w-0">
+                      <div className="max-w-[12rem] min-w-0 xl:max-w-[13rem] 2xl:max-w-[22rem]">
                         <div className="flex items-center gap-2">
-                          <span className="truncate font-medium text-foreground">{user.fullName}</span>
+                          <span className="truncate font-medium text-foreground" title={user.fullName}>
+                            {user.fullName}
+                          </span>
                           {isSelf ? (
                             <Badge variant="secondary" className="h-5 px-1.5 text-[11px]">
                               You
                             </Badge>
                           ) : null}
                         </div>
-                        <div className="truncate text-xs text-muted-foreground">{user.email}</div>
+                        <div className="truncate text-xs text-muted-foreground" title={user.email}>
+                          {user.email}
+                        </div>
                       </div>
                     </div>
                   </TableCell>
@@ -166,11 +174,18 @@ export function UsersTable({
                       label={user.isActive ? "Active" : "Deactivated"}
                     />
                   </TableCell>
-                  <TableCell className="hidden text-sm tabular-nums md:table-cell">
+                  <TableCell className="hidden text-sm tabular-nums xl:table-cell">
                     {user.lastSignInLabel ?? <span className="text-muted-foreground">Never</span>}
                   </TableCell>
-                  <TableCell className="hidden text-sm tabular-nums lg:table-cell">{user.createdLabel}</TableCell>
-                  <TableCell className="pr-4 text-right">
+                  <TableCell className="hidden text-sm tabular-nums 2xl:table-cell">{user.createdLabel}</TableCell>
+                  <TableCell
+                    className={cn(
+                      "pr-4 text-right",
+                      STICKY_ACTIONS,
+                      // Match the row's hover/open tint (bg-muted/50 over the card) on the opaque sticky cell.
+                      "group-hover/row:bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))] group-has-aria-expanded/row:bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))]",
+                    )}
+                  >
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${user.fullName}`}>

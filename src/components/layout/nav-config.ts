@@ -160,17 +160,56 @@ export function getNavItem(href: string): NavItem {
   return item;
 }
 
+/**
+ * Sub-routes that need more than access to their parent module. Settings is
+ * open to every role (own profile), but these pages are admin-only.
+ */
+export const SUB_ROUTE_PERMISSIONS = {
+  "/settings/users": "users.manage",
+  "/settings/company": "settings.manage",
+} as const satisfies Record<string, Permission>;
+
+function pathMatches(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/**
+ * Roles allowed to open `pathname` (any depth, e.g. `/drivers/<id>`), derived
+ * from the nav map plus SUB_ROUTE_PERMISSIONS. `null` = not an app module
+ * route (public/auth pages, API, unknown paths), i.e. no role rule applies.
+ */
+export function rolesForPath(pathname: string): AppRole[] | null {
+  const sub = (Object.keys(SUB_ROUTE_PERMISSIONS) as Array<keyof typeof SUB_ROUTE_PERMISSIONS>)
+    .filter((href) => pathMatches(pathname, href))
+    .sort((a, b) => b.length - a.length)[0];
+  if (sub) return APP_ROLES.filter((r) => can(r, SUB_ROUTE_PERMISSIONS[sub]));
+  const item = matchNavItem(pathname);
+  if (!item) return null;
+  return APP_ROLES.filter((r) => canSeeNavItem(r, item));
+}
+
 /** Roles allowed to open a module route — pass to `requireRole()` in the page. */
 export function rolesForRoute(href: string): AppRole[] {
-  const item = getNavItem(href);
-  return APP_ROLES.filter((r) => canSeeNavItem(r, item));
+  const roles = rolesForPath(href);
+  if (!roles) throw new Error(`Unknown route: ${href}`);
+  return roles;
+}
+
+/**
+ * Optimistic route check used by the Proxy for the HTTP status only (403).
+ * True when no rule applies. The real enforcement is `requireRole()` (DB
+ * profile) in each page plus RLS.
+ */
+export function canAccessPath(role: AppRole, pathname: string): boolean {
+  const roles = rolesForPath(pathname);
+  return roles === null || roles.includes(role);
 }
 
 /** The nav item that owns `pathname` (longest matching prefix). */
 export function matchNavItem(pathname: string): NavItem | undefined {
-  return NAV_ITEMS.filter(
-    (i) => pathname === i.href || pathname.startsWith(`${i.href}/`),
-  ).sort((a, b) => b.href.length - a.href.length)[0];
+  return NAV_ITEMS.filter((i) => pathMatches(pathname, i.href)).sort(
+    (a, b) => b.href.length - a.href.length,
+  )[0];
 }
 
 export function isNavItemActive(pathname: string, item: NavItem): boolean {

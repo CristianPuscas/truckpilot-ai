@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
 import { safeRedirectPath } from "@/lib/utils/safe-redirect";
+import { appUrl } from "@/server/env";
 import { emailOtpTypeSchema } from "@/lib/validation/auth";
 
 /**
@@ -35,15 +36,16 @@ export async function GET(request: NextRequest) {
       type: parsedType.data as EmailOtpType,
       token_hash: tokenHash,
     });
-    if (!error) return NextResponse.redirect(new URL(next, request.nextUrl.origin));
+    if (!error) return NextResponse.redirect(appUrl(next));
     console.warn(`[auth] verifyOtp failed: ${error.code ?? error.status}`);
   } else if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(new URL(next, request.nextUrl.origin));
+    if (!error) return NextResponse.redirect(appUrl(next));
     console.warn(`[auth] code exchange failed: ${error.code ?? error.status}`);
   }
 
-  const failure = new URL("/login", request.nextUrl.origin);
+  // Absolute URLs come from APP_URL, never request.nextUrl.origin (internal host behind a proxy).
+  const failure = new URL(appUrl("/login"));
   failure.searchParams.set("error", "link_invalid");
   return NextResponse.redirect(failure);
 }

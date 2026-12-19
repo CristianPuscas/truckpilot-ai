@@ -1,6 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { canAccessPath } from "@/components/layout/nav-config";
+import { appRoleFromClaims } from "@/lib/auth/claims";
 import { getPublicEnv } from "@/lib/utils/env";
 
 import type { Database } from "./database.types";
@@ -10,6 +12,14 @@ import type { Database } from "./database.types";
  * NO database reads here (per Next docs, Proxy is an optimistic check);
  * pages, queries and actions re-verify with the DAL (src/lib/auth/session.ts).
  */
+
+/**
+ * Internal page that renders the forbidden UI. The Proxy rewrites to it (URL
+ * unchanged) so a role-denied document request gets a real HTTP 403: with
+ * Cache Components, a page-level `forbidden()` runs after the 200 shell has
+ * already streamed.
+ */
+export const FORBIDDEN_REWRITE_PATH = "/access-denied";
 
 /** Paths reachable without a session. */
 const PUBLIC_PATHS = ["/login", "/forgot-password", "/set-password", "/auth/confirm", "/auth/signout"];
@@ -83,5 +93,30 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     return redirectTo(url);
   }
 
+  // HTTP-status layer only: role from the verified JWT (app_metadata is
+  // service-role-only), route rules from the nav/permission map. The page's
+  // requireRole() (DB profile) and RLS remain the real enforcement. RSC
+  // (client navigation/prefetch) requests are left to the page-level
+  // forbidden(): a non-2xx Flight response would force a full reload.
+  const jwtRole = appRoleFromClaims(data?.claims);
+  if (
+    isAuthenticated &&
+    jwtRole &&
+    !isRscRequest(request) &&
+    !canAccessPath(jwtRole, pathname)
+  ) {
+    const url = request.nextUrl.clone();
+    url.pathname = FORBIDDEN_REWRITE_PATH;
+    url.search = "";
+    const rewrite = NextResponse.rewrite(url, { request, status: 403 });
+    for (const cookie of response.cookies.getAll()) rewrite.cookies.set(cookie);
+    for (const [key, value] of Object.entries(cacheHeaders)) rewrite.headers.set(key, value);
+    return rewrite;
+  }
+
   return response;
+}
+
+function isRscRequest(request: NextRequest): boolean {
+  return request.headers.get("rsc") === "1" || request.headers.has("next-router-prefetch");
 }

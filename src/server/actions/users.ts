@@ -173,8 +173,9 @@ export async function createUserWithPassword(
     email,
     password: temporaryPassword,
     email_confirm: true,
-    app_metadata: { app_role: role },
-    user_metadata: { full_name: fullName, must_change_password: true },
+    // app_metadata (service-role only): the user can't clear it; requireStaff() enforces it.
+    app_metadata: { app_role: role, must_change_password: true },
+    user_metadata: { full_name: fullName },
   });
   if (error || !data.user) {
     const code = mapDbErrorCode(error);

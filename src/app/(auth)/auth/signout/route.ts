@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
+import { appUrl } from "@/server/env";
 
 const REASONS = new Set(["inactive", "expired"]);
 
@@ -9,7 +10,9 @@ async function handle(request: NextRequest) {
   await supabase.auth.signOut();
 
   const reason = request.nextUrl.searchParams.get("reason");
-  const target = new URL("/login", request.nextUrl.origin);
+  // Absolute URL from APP_URL: behind a reverse proxy `request.nextUrl.origin`
+  // is the internal listener (http://localhost:PORT), not the public host.
+  const target = new URL(appUrl("/login"));
   if (reason && REASONS.has(reason)) target.searchParams.set("error", reason);
   return NextResponse.redirect(target, { status: 303 });
 }
