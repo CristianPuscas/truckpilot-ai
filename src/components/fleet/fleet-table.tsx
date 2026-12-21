@@ -6,7 +6,6 @@ import { useState } from "react";
 
 import { DataTable, DataTableToolbar, type DataTableColumn, type SortState } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
-import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import {
@@ -19,6 +18,7 @@ import {
 
 import { ComplianceDateCell } from "./compliance-badge";
 import { EquipmentFormDialog } from "./equipment-form-dialog";
+import { EquipmentStatusWithReason } from "./equipment-status";
 import { StatusChangeDialog } from "./status-change-dialog";
 import type { FleetTableRow } from "./types";
 
@@ -120,7 +120,7 @@ export function FleetTable({ kind, rows, total, page, pageSize, sort, isFiltered
       id: "status",
       header: "Status",
       enableSorting: true,
-      cell: (row) => <StatusBadge domain="equipment" value={row.status} />,
+      cell: (row) => <EquipmentStatusWithReason status={row.status} change={row.statusChange} />,
     },
     {
       id: "drivers",

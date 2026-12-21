@@ -11,6 +11,7 @@ const EXPECTED: Record<Permission, AppRole[]> = {
   "drivers.write": ["admin", "safety"],
   "drivers.delete": ["admin"],
   "fleet.write": ["admin", "dispatcher"],
+  "fleet.delete": ["admin"],
   "assignments.write": ["admin", "dispatcher"],
   "loads.write": ["admin", "dispatcher"],
   "loads.reopen": ["admin"],
@@ -80,7 +81,7 @@ describe("PERMISSIONS", () => {
   });
 
   it("safety cannot dispatch loads or manage fleet/users", () => {
-    for (const p of ["loads.write", "fleet.write", "assignments.write", "users.manage", "reports.financial"] as const) {
+    for (const p of ["loads.write", "fleet.write", "fleet.delete", "assignments.write", "users.manage", "reports.financial"] as const) {
       expect(can("safety", p), p).toBe(false);
     }
   });

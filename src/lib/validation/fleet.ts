@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isCalendarDate } from "@/domain/compliance/expiry";
+
 import { uuidSchema } from "./common";
 
 /**
@@ -168,15 +170,6 @@ export const modelYearSchema = optionalInt("Model year", MIN_MODEL_YEAR, () => m
 export const odometerSchema = optionalInt("Odometer", 0, 5_000_000);
 export const trailerLengthSchema = optionalInt("Length", 10, 60);
 
-/** True for a real calendar date in `YYYY-MM-DD` form. */
-export function isCalendarDate(value: string): boolean {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!m) return false;
-  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const dt = new Date(Date.UTC(y, mo - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
-}
-
 /** Optional calendar date (`YYYY-MM-DD`, from `<input type="date">`) within 2000–2100. */
 export function optionalDateSchema(label: string) {
   return nullableTrimmed.superRefine((v, ctx) => {
@@ -327,56 +320,14 @@ export function sanitizeFleetSearch(q: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// Compliance date state (mirrors v_compliance_expirations: expired if before
-// today in the home-terminal timezone; expiring within doc_expiry_alert_days)
-// ---------------------------------------------------------------------------
-
-export type ExpiryState = "valid" | "expiring" | "expired";
-
-/** Whole days from `today` to `date` (both `YYYY-MM-DD`). Negative = past. */
-export function daysBetween(today: string, date: string): number {
-  const toUtc = (s: string) => {
-    const [y, m, d] = s.split("-").map(Number);
-    return Date.UTC(y, m - 1, d);
-  };
-  return Math.round((toUtc(date) - toUtc(today)) / 86_400_000);
-}
-
-export function expiryState(date: string | null, today: string, alertDays: number): ExpiryState | null {
-  if (!date) return null;
-  const days = daysBetween(today, date);
-  if (days < 0) return "expired";
-  if (days <= alertDays) return "expiring";
-  return "valid";
-}
-
-/** `YYYY-MM-DD` of `now` in an IANA timezone. */
-export function calendarDateInTimeZone(now: Date, timeZone: string): string {
-  try {
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).formatToParts(now);
-    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-    return `${get("year")}-${get("month")}-${get("day")}`;
-  } catch {
-    return now.toISOString().slice(0, 10);
-  }
-}
-
-/** Adds whole days to a `YYYY-MM-DD` date. */
-export function addDays(date: string, days: number): string {
-  const [y, m, d] = date.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
-}
-
-// ---------------------------------------------------------------------------
 // Read models (isomorphic types shared by src/server/queries/fleet.ts and the
 // fleet components, which may not import server queries)
 // ---------------------------------------------------------------------------
 
+/**
+ * Expiry state of inspection/registration dates is computed with the shared
+ * rule in `@/domain/compliance/expiry` (same rule as v_compliance_expirations).
+ */
 export type FleetContext = {
   timeZone: string;
   /** `YYYY-MM-DD` in the home-terminal timezone. */
@@ -406,6 +357,10 @@ export type EquipmentBase = {
   licensePlate: string | null;
   plateState: string | null;
   status: EquipmentStatus;
+  /** Reason given for the latest status change (visible to every staff role). */
+  statusReason: string | null;
+  /** When the latest status change with a reason was made (ISO timestamp). */
+  statusChangedAt: string | null;
   annualInspectionDueOn: string | null;
   registrationExpiresOn: string | null;
   notes: string | null;

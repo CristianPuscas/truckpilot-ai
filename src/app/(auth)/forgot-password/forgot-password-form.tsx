@@ -3,18 +3,20 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, Loader2, MailCheck } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useActionState, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { forgotPasswordSchema, type ForgotPasswordInput } from "@/lib/validation/auth";
-import { requestPasswordReset } from "@/server/actions/auth";
+import { requestPasswordReset, requestPasswordResetFormAction } from "@/server/actions/auth";
 
 export function ForgotPasswordForm() {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  // No-JS fallback (see requestPasswordResetFormAction): only used if the page never hydrates.
+  const [fallbackResult, fallbackAction] = useActionState(requestPasswordResetFormAction, null);
   const form = useForm<ForgotPasswordInput>({
     resolver: zodResolver(forgotPasswordSchema),
     defaultValues: { email: "" },
@@ -27,7 +29,10 @@ export function ForgotPasswordForm() {
     else setFormError(result.error.message);
   }
 
-  if (sentTo) {
+  const sentEmail = sentTo ?? (fallbackResult?.ok ? fallbackResult.data.email : null);
+  const shownError = formError ?? (fallbackResult && !fallbackResult.ok ? fallbackResult.error.message : null);
+
+  if (sentEmail) {
     return (
       <div className="space-y-6">
         <div className="flex gap-3 rounded-lg border bg-card p-4 shadow-xs">
@@ -37,7 +42,7 @@ export function ForgotPasswordForm() {
           <div className="space-y-1 text-sm" role="status">
             <p className="font-medium text-foreground">Check your inbox</p>
             <p className="text-muted-foreground">
-              If an account exists for <span className="font-medium text-foreground">{sentTo}</span>, a
+              If an account exists for <span className="font-medium text-foreground">{sentEmail}</span>, a
               reset link is on its way. The link expires after a short time.
             </p>
           </div>
@@ -56,7 +61,9 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-6">
+    // `action` renders method="POST" to the server action, so an unhydrated
+    // submit still works and nothing goes into the URL (see login-form.tsx).
+    <form action={fallbackAction} onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-6">
       <FieldGroup>
         <Controller
           name="email"
@@ -80,9 +87,9 @@ export function ForgotPasswordForm() {
           )}
         />
       </FieldGroup>
-      {formError ? (
+      {shownError ? (
         <p role="alert" className="text-sm text-destructive">
-          {formError}
+          {shownError}
         </p>
       ) : null}
       <div className="space-y-3">

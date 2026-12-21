@@ -1,7 +1,8 @@
+import { AlertCircle, Info } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 import { AuthHeading } from "../_components/auth-heading";
 import { LoginForm } from "./login-form";
@@ -27,33 +28,40 @@ export default function LoginPage({ searchParams }: { searchParams: SearchParams
   return (
     <>
       <AuthHeading title="Sign in" description="Use your company email and password." />
-      <Suspense fallback={<LoginFormSkeleton />}>
-        <LoginFormFromParams searchParams={searchParams} />
-      </Suspense>
+      {/*
+        The form itself is in the static shell so it renders (and POSTs to its
+        server action) even without JavaScript. Only the URL-dependent bits
+        (`next`, notice) stream in; without JS the server action falls back to
+        the Referer for `next`.
+      */}
+      <LoginForm
+        params={
+          <Suspense fallback={null}>
+            <LoginParams searchParams={searchParams} />
+          </Suspense>
+        }
+      />
     </>
   );
 }
 
-async function LoginFormFromParams({ searchParams }: { searchParams: SearchParams }) {
+async function LoginParams({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
   const next = typeof params.next === "string" ? params.next : undefined;
   const errorKey = typeof params.error === "string" ? params.error : undefined;
   const notice = errorKey ? NOTICES[errorKey] : undefined;
-  return <LoginForm next={next} notice={notice} />;
-}
-
-function LoginFormSkeleton() {
   return (
-    <div className="space-y-6" aria-hidden>
-      <div className="space-y-2">
-        <Skeleton className="h-4 w-20" />
-        <Skeleton className="h-9 w-full" />
-      </div>
-      <div className="space-y-2">
-        <Skeleton className="h-4 w-20" />
-        <Skeleton className="h-9 w-full" />
-      </div>
-      <Skeleton className="h-10 w-full" />
-    </div>
+    <>
+      {next ? <input type="hidden" name="next" value={next} /> : null}
+      {notice ? (
+        <Alert
+          variant={notice.tone === "error" ? "destructive" : "default"}
+          className="group-data-[error]/login:hidden"
+        >
+          {notice.tone === "error" ? <AlertCircle aria-hidden /> : <Info aria-hidden />}
+          <AlertDescription>{notice.text}</AlertDescription>
+        </Alert>
+      ) : null}
+    </>
   );
 }

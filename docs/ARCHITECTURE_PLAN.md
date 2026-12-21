@@ -1081,7 +1081,7 @@ Group headings: "Operations" (Dashboard, Drivers, Fleet, Loads), "Compliance" (H
 export const PERMISSIONS = {
   'users.manage': ['admin'], 'settings.manage': ['admin'],
   'drivers.write': ['admin','safety'], 'drivers.delete': ['admin'],
-  'fleet.write': ['admin','dispatcher'], 'assignments.write': ['admin','dispatcher'],
+  'fleet.write': ['admin','dispatcher'], 'fleet.delete': ['admin'], 'assignments.write': ['admin','dispatcher'],
   'loads.write': ['admin','dispatcher'], 'loads.reopen': ['admin'],
   'duty_events.write': ['admin','safety'], 'corrections.request': ['admin','dispatcher','safety'],
   'corrections.review': ['admin','safety'],

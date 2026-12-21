@@ -22,7 +22,8 @@ import {
 
 import { ComplianceDateCell } from "./compliance-badge";
 import { EquipmentDetailActions } from "./equipment-detail-actions";
-import { toComplianceDate } from "./view-model";
+import { EquipmentStatusWithReason } from "./equipment-status";
+import { toComplianceDate, toStatusChange } from "./view-model";
 
 type Props = {
   detail: EquipmentDetail<EquipmentRow>;
@@ -122,6 +123,7 @@ export function EquipmentDetailView({ detail, ctx, canWrite, canDelete }: Props)
   const fmt = (ts: string) => formatInTz(ts, ctx.timeZone, "datetime");
   const inspection = toComplianceDate(e.annualInspectionDueOn, ctx);
   const registration = toComplianceDate(e.registrationExpiresOn, ctx);
+  const statusChange = toStatusChange(e, ctx.timeZone);
 
   return (
     <>
@@ -166,6 +168,9 @@ export function EquipmentDetailView({ detail, ctx, canWrite, canDelete }: Props)
           </CardHeader>
           <CardContent>
             <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+              <Item label="Status" className="col-span-2 sm:col-span-3">
+                <EquipmentStatusWithReason status={e.status} change={statusChange} layout="full" />
+              </Item>
               <Item label="Unit number">
                 <span className="font-mono">{e.unitNumber}</span>
               </Item>

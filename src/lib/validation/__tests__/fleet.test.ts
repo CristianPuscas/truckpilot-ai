@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  addDays,
-  calendarDateInTimeZone,
   changeEquipmentStatusSchema,
-  daysBetween,
-  expiryState,
-  isCalendarDate,
   maxModelYear,
   modelYearSchema,
   optionalDateSchema,
@@ -157,32 +152,11 @@ describe("dates", () => {
     expect(schema.safeParse("2101-01-01").success).toBe(false);
   });
 
-  it("isCalendarDate", () => {
-    expect(isCalendarDate("2026-12-21")).toBe(true);
-    expect(isCalendarDate("2026-12-32")).toBe(false);
-    expect(isCalendarDate("2026-1-2")).toBe(false);
-  });
-
-  it("expiry state mirrors v_compliance_expirations", () => {
-    const today = "2026-12-21";
-    expect(expiryState(null, today, 30)).toBeNull();
-    expect(expiryState("2026-12-20", today, 30)).toBe("expired");
-    expect(expiryState("2026-12-21", today, 30)).toBe("expiring");
-    expect(expiryState("2027-01-20", today, 30)).toBe("expiring");
-    expect(expiryState("2027-01-21", today, 30)).toBe("valid");
-  });
-
-  it("date arithmetic across month/year/DST boundaries", () => {
-    expect(daysBetween("2026-12-21", "2027-01-20")).toBe(30);
-    expect(daysBetween("2027-03-13", "2027-03-15")).toBe(2);
-    expect(addDays("2026-12-21", 30)).toBe("2027-01-20");
-    expect(addDays("2028-02-28", 1)).toBe("2028-02-29");
-  });
-
-  it("today is computed in the company timezone", () => {
-    const instant = new Date("2026-12-22T03:30:00Z"); // 21:30 on Dec 21 in Chicago
-    expect(calendarDateInTimeZone(instant, "America/Chicago")).toBe("2026-12-21");
-    expect(calendarDateInTimeZone(instant, "UTC")).toBe("2026-12-22");
+  it("validates calendar dates with the shared compliance rule", () => {
+    // isCalendarDate comes from @/domain/compliance/expiry (one rule for drivers and fleet).
+    expect(schema.safeParse("2026-12-21").success).toBe(true);
+    expect(schema.safeParse("2026-12-32").success).toBe(false);
+    expect(schema.safeParse("2026-1-2").success).toBe(false);
   });
 });
 

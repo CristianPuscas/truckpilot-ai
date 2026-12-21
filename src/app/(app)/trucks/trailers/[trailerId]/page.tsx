@@ -19,7 +19,7 @@ export default async function TrailerDetailPage({ params }: PageProps<"/trucks/t
       detail={detail}
       ctx={ctx}
       canWrite={can(staff.role, "fleet.write")}
-      canDelete={staff.role === "admin"}
+      canDelete={can(staff.role, "fleet.delete")}
     />
   );
 }

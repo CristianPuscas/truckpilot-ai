@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
+import { useActionState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -9,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { changePasswordSchema, type ChangePasswordInput } from "@/lib/validation/auth";
 import { applyServerFieldErrors } from "@/lib/validation/form-errors";
-import { changeMyPassword } from "@/server/actions/profile";
+import { changeMyPassword, changeMyPasswordFormAction } from "@/server/actions/profile";
 
 import { PasswordInput } from "./password-input";
 import { PasswordRequirements } from "./password-requirements";
@@ -17,6 +18,8 @@ import { PasswordRequirements } from "./password-requirements";
 const EMPTY: ChangePasswordInput = { currentPassword: "", password: "", confirmPassword: "" };
 
 export function ChangePasswordForm() {
+  // No-JS fallback (see changeMyPasswordFormAction): only used if the page never hydrates.
+  const [fallbackResult, fallbackAction] = useActionState(changeMyPasswordFormAction, null);
   const form = useForm<ChangePasswordInput>({
     resolver: zodResolver(changePasswordSchema),
     defaultValues: EMPTY,
@@ -39,7 +42,14 @@ export function ChangePasswordForm() {
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-6">
+    // `action` renders method="POST" to the server action: an unhydrated
+    // submit never puts passwords in the URL (see login-form.tsx).
+    <form action={fallbackAction} onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-6">
+      {fallbackResult ? (
+        <p role={fallbackResult.ok ? "status" : "alert"} className={fallbackResult.ok ? "text-sm text-foreground" : "text-sm text-destructive"}>
+          {fallbackResult.ok ? "Password changed." : fallbackResult.error.message}
+        </p>
+      ) : null}
       <FieldGroup>
         <Controller
           name="currentPassword"

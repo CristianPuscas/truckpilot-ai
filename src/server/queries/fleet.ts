@@ -3,13 +3,12 @@ import "server-only";
 import { cache } from "react";
 
 import { parseTableParams, pageRange, type TableParams } from "@/components/shared/data-table/search-params";
+import { addDays, calendarDateInTimeZone } from "@/domain/compliance/expiry";
 import { can } from "@/lib/auth/permissions";
 import { requireStaff } from "@/lib/auth/session";
 import { createClient, type ServerSupabaseClient } from "@/lib/supabase/server";
 import { uuidSchema } from "@/lib/validation/common";
 import {
-  addDays,
-  calendarDateInTimeZone,
   COMPLIANCE_FILTERS,
   EQUIPMENT_STATUSES,
   FLEET_SORTABLE,
@@ -66,7 +65,7 @@ export const getFleetContext = cache(async (): Promise<FleetContext> => {
 // ---------------------------------------------------------------------------
 
 const COMMON_COLUMNS =
-  "id, unit_number, vin, make, model, model_year, license_plate, plate_state, status, annual_inspection_due_on, registration_expires_on, notes, created_at, updated_at";
+  "id, unit_number, vin, make, model, model_year, license_plate, plate_state, status, status_reason, status_changed_at, annual_inspection_due_on, registration_expires_on, notes, created_at, updated_at";
 const TRUCK_COLUMNS = `${COMMON_COLUMNS}, odometer_miles, eld_device_serial`;
 const TRAILER_COLUMNS = `${COMMON_COLUMNS}, trailer_type, length_ft`;
 
@@ -87,6 +86,8 @@ function mapBase(r: Raw): EquipmentBase {
     status: (EQUIPMENT_STATUSES as readonly string[]).includes(String(r.status))
       ? (r.status as EquipmentStatus)
       : "active",
+    statusReason: s(r.status_reason),
+    statusChangedAt: s(r.status_changed_at),
     annualInspectionDueOn: s(r.annual_inspection_due_on),
     registrationExpiresOn: s(r.registration_expires_on),
     notes: s(r.notes),

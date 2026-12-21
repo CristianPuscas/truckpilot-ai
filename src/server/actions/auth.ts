@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { logAuditEvent } from "@/lib/auth/audit";
@@ -170,4 +171,56 @@ export async function setPassword(input: SetPasswordInput): Promise<ActionResult
     redirect("/login?error=inactive");
   }
   redirect("/dashboard");
+}
+
+// ---------------------------------------------------------------------------
+// Progressive-enhancement entry points (`useActionState` + `<form action>`).
+// When the page is hydrated, the forms call the typed actions above from
+// react-hook-form and these never run. If the page hasn't hydrated (stale
+// chunks, JS disabled), React has rendered the form as a multipart POST to
+// these actions, so credentials travel in the request body — never in a URL.
+// ---------------------------------------------------------------------------
+
+function formText(formData: FormData, key: string): string | undefined {
+  const value = formData.get(key);
+  return typeof value === "string" ? value : undefined;
+}
+
+export type AuthFormState = ActionResult | null;
+
+async function nextFromReferer(): Promise<string | undefined> {
+  const referer = (await headers()).get("referer");
+  if (!referer) return undefined;
+  try {
+    return new URL(referer).searchParams.get("next") ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function signInFormAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  // Without JS the streamed `next` field may not be inside the form; fall back
+  // to the login page URL the form was posted from (sanitized by signIn).
+  const next = formText(formData, "next") || (await nextFromReferer());
+  return signIn({
+    email: formText(formData, "email") ?? "",
+    password: formText(formData, "password") ?? "",
+    next: next ? next : undefined,
+  });
+}
+
+export async function requestPasswordResetFormAction(
+  _prev: ActionResult<{ email: string }> | null,
+  formData: FormData,
+): Promise<ActionResult<{ email: string }> | null> {
+  const email = formText(formData, "email") ?? "";
+  const result = await requestPasswordReset({ email });
+  return result.ok ? ok({ email: email.trim() }) : result;
+}
+
+export async function setPasswordFormAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  return setPassword({
+    password: formText(formData, "password") ?? "",
+    confirmPassword: formText(formData, "confirmPassword") ?? "",
+  });
 }

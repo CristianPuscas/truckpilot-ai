@@ -198,7 +198,7 @@ select is(pg_temp.affected($$delete from public.drivers where id = 'd0000000-000
 select throws_ok($$delete from public.drivers where id = 'd0000000-0000-4000-8000-000000000001'$$, '23503', null,
                  'a driver with history cannot be hard-deleted (FK restrict)');
 
--- trucks / trailers: insert/update A,D; delete A
+-- trucks / trailers: insert/update A,D (fleet.write); delete A (fleet.delete)
 select pg_temp.as_user('a0000000-0000-4000-8000-000000000003');
 select throws_ok($$insert into public.trucks (unit_number) values ('TST-RM-S1')$$, '42501', null, 'safety cannot create trucks');
 select throws_ok($$insert into public.trailers (unit_number) values ('TST-RM-S2')$$, '42501', null, 'safety cannot create trailers');

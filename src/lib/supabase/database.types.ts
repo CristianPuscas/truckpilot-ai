@@ -1505,6 +1505,8 @@ export type Database = {
           plate_state: string | null;
           registration_expires_on: string | null;
           status: Database["public"]["Enums"]["equipment_status"];
+          status_changed_at: string | null;
+          status_reason: string | null;
           trailer_type: Database["public"]["Enums"]["trailer_type"];
           unit_number: string;
           updated_at: string;
@@ -1526,6 +1528,8 @@ export type Database = {
           plate_state?: string | null;
           registration_expires_on?: string | null;
           status?: Database["public"]["Enums"]["equipment_status"];
+          status_changed_at?: string | null;
+          status_reason?: string | null;
           trailer_type?: Database["public"]["Enums"]["trailer_type"];
           unit_number: string;
           updated_at?: string;
@@ -1546,6 +1550,8 @@ export type Database = {
           plate_state?: string | null;
           registration_expires_on?: string | null;
           status?: Database["public"]["Enums"]["equipment_status"];
+          status_changed_at?: string | null;
+          status_reason?: string | null;
           trailer_type?: Database["public"]["Enums"]["trailer_type"];
           unit_number?: string;
           updated_at?: string;
@@ -1585,6 +1591,8 @@ export type Database = {
           plate_state: string | null;
           registration_expires_on: string | null;
           status: Database["public"]["Enums"]["equipment_status"];
+          status_changed_at: string | null;
+          status_reason: string | null;
           unit_number: string;
           updated_at: string;
           updated_by: string | null;
@@ -1606,6 +1614,8 @@ export type Database = {
           plate_state?: string | null;
           registration_expires_on?: string | null;
           status?: Database["public"]["Enums"]["equipment_status"];
+          status_changed_at?: string | null;
+          status_reason?: string | null;
           unit_number: string;
           updated_at?: string;
           updated_by?: string | null;
@@ -1626,6 +1636,8 @@ export type Database = {
           plate_state?: string | null;
           registration_expires_on?: string | null;
           status?: Database["public"]["Enums"]["equipment_status"];
+          status_changed_at?: string | null;
+          status_reason?: string | null;
           unit_number?: string;
           updated_at?: string;
           updated_by?: string | null;

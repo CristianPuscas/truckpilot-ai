@@ -12,6 +12,7 @@ export const PERMISSIONS = {
   "drivers.write": ["admin", "safety"],
   "drivers.delete": ["admin"],
   "fleet.write": ["admin", "dispatcher"],
+  "fleet.delete": ["admin"],
   "assignments.write": ["admin", "dispatcher"],
   "loads.write": ["admin", "dispatcher"],
   "loads.reopen": ["admin"],

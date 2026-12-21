@@ -26,7 +26,7 @@ import { getEquipmentHistoryCounts } from "@/server/queries/fleet";
 
 /**
  * Trucks and trailers mutations (plan §7 Phase 2). Every action:
- * authorizeAction('fleet.write') → zod (same schema as the dialog) → Supabase
+ * authorizeAction('fleet.write' | 'fleet.delete') → zod (same schema as the dialog) → Supabase
  * with the user's JWT (RLS: admin + dispatcher write, admin deletes) →
  * audit (row trigger + semantic events) → revalidate.
  */
@@ -174,7 +174,9 @@ async function changeStatus(kind: EquipmentKind, input: ChangeEquipmentStatusInp
 
   const { data, error } = await supabase
     .from(TABLE[kind])
-    .update({ status })
+    // The latest reason lives on the row (dispatchers can't read audit_logs);
+    // the audit event below keeps the full history.
+    .update({ status, status_reason: reason, status_changed_at: new Date().toISOString() })
     .eq("id", id)
     .select("id")
     .maybeSingle();
@@ -191,8 +193,8 @@ async function changeStatus(kind: EquipmentKind, input: ChangeEquipmentStatusInp
 }
 
 async function deleteEquipment(kind: EquipmentKind, input: { id: string }): Promise<ActionResult<void>> {
-  // RLS: only admins may delete trucks/trailers; dispatchers retire instead.
-  const auth = await authorizeAction(["admin"]);
+  // fleet.delete (admin only, same as RLS); dispatchers retire instead.
+  const auth = await authorizeAction("fleet.delete");
   if (!auth.ok) return auth;
   const parsed = equipmentIdSchema.safeParse(input);
   if (!parsed.success) return validationFailure(parsed.error);

@@ -1,8 +1,9 @@
-import { formatCalendarDate } from "@/domain/format/datetime";
-import { daysBetween, expiryState, TRAILER_TYPE_LABELS } from "@/lib/validation/fleet";
-import type { CurrentDriver, EquipmentRow, FleetContext } from "@/lib/validation/fleet";
+import { expiryState } from "@/domain/compliance/expiry";
+import { formatCalendarDate, formatInTz } from "@/domain/format/datetime";
+import { TRAILER_TYPE_LABELS } from "@/lib/validation/fleet";
+import type { CurrentDriver, EquipmentBase, EquipmentRow, FleetContext } from "@/lib/validation/fleet";
 
-import type { ComplianceDate, FleetTableRow } from "./types";
+import type { ComplianceDate, FleetTableRow, StatusChangeView } from "./types";
 
 /**
  * Pure mappers from query rows to the serializable view models the client
@@ -11,18 +12,36 @@ import type { ComplianceDate, FleetTableRow } from "./types";
  */
 
 export function toComplianceDate(date: string | null, ctx: Pick<FleetContext, "today" | "alertDays">): ComplianceDate {
-  if (!date) return { date: null, label: null, state: null, daysRemaining: null };
+  const info = expiryState(date, ctx.today, ctx.alertDays);
+  if (!date || !info) return { date: null, label: null, state: null, daysRemaining: null };
   return {
     date,
     label: formatCalendarDate(date, "long"),
-    state: expiryState(date, ctx.today, ctx.alertDays),
-    daysRemaining: daysBetween(ctx.today, date),
+    state: info.state,
+    daysRemaining: info.daysRemaining,
   };
+}
+
+/** Latest status reason + when (formatted in the company timezone), or null. */
+export function toStatusChange(
+  e: Pick<EquipmentBase, "statusReason" | "statusChangedAt">,
+  timeZone: string,
+): StatusChangeView | null {
+  if (!e.statusReason) return null;
+  let changedAtLabel: string | null = null;
+  if (e.statusChangedAt) {
+    try {
+      changedAtLabel = formatInTz(e.statusChangedAt, timeZone, "datetime");
+    } catch {
+      changedAtLabel = null;
+    }
+  }
+  return { reason: e.statusReason, changedAtLabel };
 }
 
 export function toFleetTableRow(
   row: EquipmentRow & { currentDrivers: CurrentDriver[] },
-  ctx: Pick<FleetContext, "today" | "alertDays">,
+  ctx: Pick<FleetContext, "today" | "alertDays" | "timeZone">,
 ): FleetTableRow {
   return {
     id: row.id,
@@ -38,6 +57,7 @@ export function toFleetTableRow(
     registrationExpiresOn: row.registrationExpiresOn,
     notes: row.notes,
     status: row.status,
+    statusChange: toStatusChange(row, ctx.timeZone),
     ...(row.kind === "truck"
       ? { odometerMiles: row.odometerMiles, eldDeviceSerial: row.eldDeviceSerial, typeLabel: "Tractor" }
       : { trailerType: row.trailerType, lengthFt: row.lengthFt, typeLabel: TRAILER_TYPE_LABELS[row.trailerType] }),

@@ -82,7 +82,7 @@ end $$;
 
 -- 08_drivers_assignments (Phase 2): full write matrix for drivers, trucks, trailers and
 -- driver_assignments per role (must match PERMISSIONS drivers.write / drivers.delete /
--- fleet.write / assignments.write), assign_driver_equipment / end_driver_assignment RPCs,
+-- fleet.write / fleet.delete / assignments.write), assign_driver_equipment / end_driver_assignment RPCs,
 -- assignment uniqueness + co-driver guard, deactivation ending assignments, search indexes,
 -- v_drivers_list.
 select plan(93);
@@ -126,10 +126,10 @@ insert into wm values
   ('drivers', 'delete', $$delete from public.drivers where id = 'd0000000-0000-4000-8000-000000000002'$$, 'a'),
   ('trucks', 'insert', $$insert into public.trucks (unit_number) values ('TST-P2-NEW')$$, 'ad'),
   ('trucks', 'update', $$update public.trucks set notes = 'matrix' where id = 'c0000000-0000-4000-8000-000000000002'$$, 'ad'),
-  ('trucks', 'delete', $$delete from public.trucks where id = 'c0000000-0000-4000-8000-000000000002'$$, 'a'),
+  ('trucks', 'delete', $$delete from public.trucks where id = 'c0000000-0000-4000-8000-000000000002'$$, 'a'),      -- fleet.delete
   ('trailers', 'insert', $$insert into public.trailers (unit_number) values ('TST-P2-NEW')$$, 'ad'),
   ('trailers', 'update', $$update public.trailers set notes = 'matrix' where id = 'e0000000-0000-4000-8000-000000000002'$$, 'ad'),
-  ('trailers', 'delete', $$delete from public.trailers where id = 'e0000000-0000-4000-8000-000000000002'$$, 'a'),
+  ('trailers', 'delete', $$delete from public.trailers where id = 'e0000000-0000-4000-8000-000000000002'$$, 'a'),  -- fleet.delete
   ('driver_assignments', 'insert', $$insert into public.driver_assignments (driver_id, trailer_id) values ('d0000000-0000-4000-8000-000000000002', 'e0000000-0000-4000-8000-000000000002')$$, 'ad'),
   ('driver_assignments', 'update', $$update public.driver_assignments set notes = 'matrix' where id = 'da000000-0000-4000-8000-000000000009'$$, 'ad'),
   ('driver_assignments', 'delete', $$delete from public.driver_assignments where id = 'da000000-0000-4000-8000-000000000009'$$, 'a');
