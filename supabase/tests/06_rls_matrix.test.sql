@@ -67,7 +67,7 @@ end $$;
 
 -- 06_rls_matrix: the §3.2 policy matrix. SELECT visibility for every table/view per
 -- role (admin, dispatcher, safety, inactive, anon) and the important write rules.
-select plan(199);
+select plan(204);
 
 select pg_temp.mk_user('a0000000-0000-4000-8000-000000000001', 'rm.admin@tests.truckpilot.test', 'admin');
 select pg_temp.mk_user('a0000000-0000-4000-8000-000000000002', 'rm.dispatcher@tests.truckpilot.test', 'dispatcher');
@@ -135,6 +135,7 @@ insert into fx values
   ('notifications',               $$id = '0f000000-0000-4000-8000-000000000001'$$, 'd'),
   ('v_driver_current_status',     $$driver_id = 'd0000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('v_driver_current_assignment', $$driver_id = 'd0000000-0000-4000-8000-000000000001'$$, 'ads'),
+  ('v_drivers_list',              $$id = 'd0000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('v_duty_events_effective',     $$id = 'f0000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('v_duty_events_history',       $$id = 'f0000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('v_driver_hos_latest',         $$driver_id = 'd0000000-0000-4000-8000-000000000001'$$, 'ads'),
