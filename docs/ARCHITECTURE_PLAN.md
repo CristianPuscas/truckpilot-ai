@@ -1452,7 +1452,7 @@ pgTAP tests assert that this map and the RLS matrix agree.
 ---
 
 ## 9. Open questions for the product owner (do not block Phase 1)
-1. Carrier operating schedule (60/7 vs 70/8) and the 24-hour period start time.
+1. ~~Carrier operating schedule (60/7 vs 70/8)~~ **Decided 2026-12-21 by the product owner: 70-hour / 8-day** (matches the `company_settings.hos_cycle_rule` default `us_70_8`; 60/7 stays selectable in Settings). Still open: the 24-hour period start time (default: midnight, home terminal time).
 2. Should dispatchers be able to enter manual duty-status events, or only Safety and admin (current plan: Safety and admin)?
 3. Should the correction workflow require driver acknowledgement? FMCSA requires driver approval of carrier-proposed ELD edits; that is out of scope here because this system is not an ELD.
 4. Required-document rules for "missing documents" (§Phase 5).

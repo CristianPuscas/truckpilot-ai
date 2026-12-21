@@ -1,26 +1,6 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
-  graphql_public: {
-    Tables: {
-      [_ in never]: never;
-    };
-    Views: {
-      [_ in never]: never;
-    };
-    Functions: {
-      graphql: {
-        Args: { extensions?: Json; operationName?: string; query?: string; variables?: Json };
-        Returns: Json;
-      };
-    };
-    Enums: {
-      [_ in never]: never;
-    };
-    CompositeTypes: {
-      [_ in never]: never;
-    };
-  };
   public: {
     Tables: {
       audit_logs: {
@@ -249,6 +229,13 @@ export type Database = {
             referencedColumns: ["driver_id"];
           },
           {
+            foreignKeyName: "documents_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "documents_load_id_fkey";
             columns: ["load_id"];
             isOneToOne: false;
@@ -260,6 +247,13 @@ export type Database = {
             columns: ["load_id"];
             isOneToOne: false;
             referencedRelation: "v_driver_current_status";
+            referencedColumns: ["active_load_id"];
+          },
+          {
+            foreignKeyName: "documents_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
             referencedColumns: ["active_load_id"];
           },
           {
@@ -356,6 +350,13 @@ export type Database = {
             referencedColumns: ["driver_id"];
           },
           {
+            foreignKeyName: "driver_assignments_co_driver_id_fkey";
+            columns: ["co_driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "driver_assignments_created_by_fkey";
             columns: ["created_by"];
             isOneToOne: false;
@@ -375,6 +376,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "v_driver_current_status";
             referencedColumns: ["driver_id"];
+          },
+          {
+            foreignKeyName: "driver_assignments_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
           },
           {
             foreignKeyName: "driver_assignments_trailer_id_fkey";
@@ -406,6 +414,7 @@ export type Database = {
           employment_status: Database["public"]["Enums"]["employment_status"];
           full_name: string;
           hire_date: string | null;
+          home_state: string | null;
           id: string;
           medical_card_expires_on: string | null;
           notes: string | null;
@@ -429,6 +438,7 @@ export type Database = {
           employment_status?: Database["public"]["Enums"]["employment_status"];
           full_name: string;
           hire_date?: string | null;
+          home_state?: string | null;
           id?: string;
           medical_card_expires_on?: string | null;
           notes?: string | null;
@@ -451,6 +461,7 @@ export type Database = {
           employment_status?: Database["public"]["Enums"]["employment_status"];
           full_name?: string;
           hire_date?: string | null;
+          home_state?: string | null;
           id?: string;
           medical_card_expires_on?: string | null;
           notes?: string | null;
@@ -594,6 +605,13 @@ export type Database = {
             referencedColumns: ["driver_id"];
           },
           {
+            foreignKeyName: "duty_event_corrections_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "duty_event_corrections_requested_by_fkey";
             columns: ["requested_by"];
             isOneToOne: false;
@@ -732,6 +750,13 @@ export type Database = {
             referencedColumns: ["driver_id"];
           },
           {
+            foreignKeyName: "duty_status_events_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "duty_status_events_supersedes_event_id_fkey";
             columns: ["supersedes_event_id"];
             isOneToOne: false;
@@ -850,6 +875,13 @@ export type Database = {
             referencedRelation: "v_driver_current_status";
             referencedColumns: ["driver_id"];
           },
+          {
+            foreignKeyName: "hos_calculations_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
+          },
         ];
       };
       load_assignments: {
@@ -916,6 +948,13 @@ export type Database = {
             referencedColumns: ["driver_id"];
           },
           {
+            foreignKeyName: "load_assignments_co_driver_id_fkey";
+            columns: ["co_driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "load_assignments_driver_id_fkey";
             columns: ["driver_id"];
             isOneToOne: false;
@@ -930,6 +969,13 @@ export type Database = {
             referencedColumns: ["driver_id"];
           },
           {
+            foreignKeyName: "load_assignments_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "load_assignments_load_id_fkey";
             columns: ["load_id"];
             isOneToOne: false;
@@ -941,6 +987,13 @@ export type Database = {
             columns: ["load_id"];
             isOneToOne: false;
             referencedRelation: "v_driver_current_status";
+            referencedColumns: ["active_load_id"];
+          },
+          {
+            foreignKeyName: "load_assignments_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
             referencedColumns: ["active_load_id"];
           },
           {
@@ -1022,6 +1075,13 @@ export type Database = {
             columns: ["load_id"];
             isOneToOne: false;
             referencedRelation: "v_driver_current_status";
+            referencedColumns: ["active_load_id"];
+          },
+          {
+            foreignKeyName: "load_status_history_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
             referencedColumns: ["active_load_id"];
           },
           {
@@ -1408,6 +1468,13 @@ export type Database = {
             referencedColumns: ["driver_id"];
           },
           {
+            foreignKeyName: "safety_reviews_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "safety_reviews_opened_by_fkey";
             columns: ["opened_by"];
             isOneToOne: false;
@@ -1685,6 +1752,13 @@ export type Database = {
             referencedColumns: ["driver_id"];
           },
           {
+            foreignKeyName: "violations_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "violations_hos_calculation_id_fkey";
             columns: ["hos_calculation_id"];
             isOneToOne: false;
@@ -1808,6 +1882,66 @@ export type Database = {
             referencedRelation: "v_driver_current_status";
             referencedColumns: ["driver_id"];
           },
+          {
+            foreignKeyName: "hos_calculations_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      v_drivers_list: {
+        Row: {
+          active_load_id: string | null;
+          active_load_number: string | null;
+          activity_state: string | null;
+          assignment_id: string | null;
+          assignment_role: string | null;
+          availability: string | null;
+          cdl_class: Database["public"]["Enums"]["cdl_class"] | null;
+          cdl_days_remaining: number | null;
+          cdl_expires_on: string;
+          cdl_expiry_state: string | null;
+          cdl_number: string;
+          cdl_state: string;
+          co_driver_id: string | null;
+          co_driver_name: string | null;
+          created_at: string;
+          current_status: Database["public"]["Enums"]["duty_status"] | null;
+          dispatcher_id: string | null;
+          dispatcher_name: string | null;
+          driver_code: string;
+          email: string | null;
+          employment_status: Database["public"]["Enums"]["employment_status"];
+          full_name: string;
+          has_active_load: boolean | null;
+          hire_date: string | null;
+          home_state: string | null;
+          id: string;
+          medical_card_expires_on: string | null;
+          medical_days_remaining: number | null;
+          medical_expiry_state: string | null;
+          notes: string | null;
+          phone: string | null;
+          status_since: string | null;
+          termination_date: string | null;
+          timezone: string;
+          trailer_id: string | null;
+          trailer_unit: string | null;
+          truck_id: string | null;
+          truck_unit: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "drivers_dispatcher_id_fkey";
+            columns: ["dispatcher_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
         ];
       };
       v_duty_events_effective: {
@@ -1905,6 +2039,13 @@ export type Database = {
             referencedColumns: ["driver_id"];
           },
           {
+            foreignKeyName: "duty_status_events_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "duty_status_events_supersedes_event_id_fkey";
             columns: ["supersedes_event_id"];
             isOneToOne: false;
@@ -1987,6 +2128,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "v_driver_current_status";
             referencedColumns: ["driver_id"];
+          },
+          {
+            foreignKeyName: "duty_status_events_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
           },
           {
             foreignKeyName: "duty_status_events_supersedes_event_id_fkey";
@@ -2082,6 +2230,13 @@ export type Database = {
             referencedColumns: ["driver_id"];
           },
           {
+            foreignKeyName: "load_assignments_co_driver_id_fkey";
+            columns: ["co_driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "load_assignments_driver_id_fkey";
             columns: ["driver_id"];
             isOneToOne: false;
@@ -2094,6 +2249,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "v_driver_current_status";
             referencedColumns: ["driver_id"];
+          },
+          {
+            foreignKeyName: "load_assignments_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
           },
           {
             foreignKeyName: "load_assignments_trailer_id_fkey";
@@ -2142,6 +2304,20 @@ export type Database = {
       };
     };
     Functions: {
+      assign_driver_equipment: {
+        Args: {
+          p_co_driver_id?: string;
+          p_driver_id: string;
+          p_notes?: string;
+          p_trailer_id?: string;
+          p_truck_id?: string;
+        };
+        Returns: string;
+      };
+      end_driver_assignment: {
+        Args: { p_assignment_id: string; p_notes?: string };
+        Returns: undefined;
+      };
       get_dashboard_stats: { Args: { p_scope?: string }; Returns: Json };
       get_fleet_activity: {
         Args: { p_days?: number; p_scope?: string };
@@ -2251,12 +2427,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never) = never,
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
       DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
@@ -2276,11 +2452,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never) = never,
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Insert: infer I;
@@ -2299,11 +2475,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never) = never,
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Update: infer U;
@@ -2322,11 +2498,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never) = never,
+    : never = never,
 > = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
@@ -2337,11 +2513,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never) = never,
+    : never = never,
 > = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
@@ -2349,9 +2525,6 @@ export type CompositeTypes<
     : never;
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {
       app_role: ["admin", "dispatcher", "safety"],

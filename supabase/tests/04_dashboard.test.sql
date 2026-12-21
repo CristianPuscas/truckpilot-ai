@@ -85,12 +85,13 @@ grant select on before_all to authenticated;
 -- Fixture: drivers of dispatcher a…02
 -- ---------------------------------------------------------------------------
 insert into public.drivers (id, driver_code, full_name, cdl_number, cdl_state, cdl_expires_on, medical_card_expires_on,
-                            employment_status, dispatcher_id)
+                            employment_status, termination_date, dispatcher_id)
 select ('d0000000-0000-4000-8000-0000000000' || lpad(i::text, 2, '0'))::uuid, 'TST-DB-' || i, 'Dash Driver ' || i,
        'TSTDB' || lpad(i::text, 4, '0'), 'TX',
        case i when 1 then current_date + 10 when 8 then current_date + 5 else current_date + 1000 end,
        case i when 2 then current_date - 1 else current_date + 1000 end,
        (case i when 8 then 'on_leave' when 9 then 'terminated' else 'active' end)::public.employment_status,
+       case i when 9 then current_date - 30 end,
        'a0000000-0000-4000-8000-000000000002'
   from generate_series(1, 10) i;
 
