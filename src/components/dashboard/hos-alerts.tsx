@@ -1,6 +1,7 @@
 import { CircleAlert, FileWarning, Gavel, ShieldAlert, Timer } from "lucide-react";
 import Link from "next/link";
 
+import { withScope } from "@/components/dashboard/scope-href";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { formatDurationClock } from "@/domain/format";
@@ -63,11 +64,15 @@ export function HosAlerts({
   engineActive,
   alerts,
   queue,
+  scope,
 }: {
   engineActive: boolean;
   alerts: HosAlertView[];
   queue: ComplianceQueue;
+  /** Effective dashboard scope the queue counts were computed for. */
+  scope: "all" | "mine";
 }) {
+  const s = (href: string) => withScope(href, scope);
   return (
     <div className="flex h-full flex-col gap-3">
       {!engineActive ? (
@@ -116,19 +121,19 @@ export function HosAlerts({
           icon={ShieldAlert}
           label="Open violations"
           value={queue.openViolations}
-          href={queue.canOpenSafety ? "/safety?view=violations" : undefined}
+          href={queue.canOpenSafety ? s("/safety?view=violations") : undefined}
         />
         <QueueItem
           icon={Gavel}
           label="Pending log corrections"
           value={queue.pendingCorrections}
-          href="/hos?view=corrections"
+          href={s("/hos?view=corrections")}
         />
         <QueueItem
           icon={FileWarning}
           label="Expiring or expired items"
           value={queue.expiringItems}
-          href={queue.canOpenSafety ? "/safety?view=expirations" : "/documents?expiry=expiring,expired"}
+          href={s(queue.canOpenSafety ? "/safety?view=expirations" : "/documents?expiry=expiring,expired")}
         />
       </div>
     </div>

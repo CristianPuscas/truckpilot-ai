@@ -203,7 +203,7 @@ The migration inserts the row: `insert ... values (1, 'Unconfigured Company', ..
 | full_name | text | NN | length 1..120 |
 | phone | text | null | phone check as in profiles |
 | email | citext | null | |
-| cdl_number | text | NN | length 4..25 |
+| cdl_number | text | NN | canonical: spaces/hyphens removed, upper-case (trigger `normalize_cdl_number`); `^[A-Z0-9]{4,25}$` |
 | cdl_state | char(2) | NN | state check (spec "State" = CDL issuing state) |
 | cdl_class | cdl_class | null | |
 | cdl_expires_on | date | NN | |
@@ -1255,6 +1255,9 @@ pgTAP tests assert that this map and the RLS matrix agree.
   - A dispatcher cannot create or edit drivers in the UI or through a direct call.
   - Every change appears in audit_logs.
   - Driver-related dashboard counts update after a change (`revalidatePath('/dashboard')`).
+- **Known limitations (accepted):**
+  - Not-found detail pages (`/drivers/<unknown id>`, `/trucks/<unknown id>`, `/trucks/trailers/<unknown id>`) render the not-found UI but answer **HTTP 200**, not 404. With `cacheComponents` (PPR) the static shell is streamed with status 200 before the dynamic part calls `notFound()`, and the status can no longer change. The page content (not-found UI) is correct; only the status code differs. Revisit if a crawler/monitoring need for real 404s appears (would require resolving the record before any shell is sent).
+  - CDL numbers are compared in canonical form only (spaces and hyphens removed, upper-case) in both the app (`cdlNumberSchema`) and the DB (trigger + `drivers_cdl_number_format`); the original punctuation a user typed is not kept.
 
 ### PHASE 3: HOS engine, duty events, corrections, timeline, cycle calculator
 - **Domain:** the full `src/domain/hos/*` per §5 plus the test catalogue in §5.5. Target ≥ 95% line coverage for `src/domain/hos`.

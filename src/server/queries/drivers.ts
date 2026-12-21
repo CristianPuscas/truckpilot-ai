@@ -13,7 +13,7 @@ import { requirePermission, requireStaff, type StaffSession } from "@/lib/auth/s
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
 import { uuidSchema } from "@/lib/validation/common";
-import { EMPLOYMENT_STATUSES, type EmploymentStatus } from "@/lib/validation/drivers";
+import { EMPLOYMENT_STATUSES, normalizeCdlNumber, type EmploymentStatus } from "@/lib/validation/drivers";
 import { getCompanySettings } from "@/server/queries/settings";
 import type {
   AssignmentHistoryRow,
@@ -207,12 +207,13 @@ export async function listDrivers(params: DriversListParams): Promise<DriversLis
 
   const term = sanitizeSearch(params.q);
   if (term) {
-    const compact = term.replace(/\s+/g, "");
+    // CDL numbers are stored without spaces/hyphens, so "QAVA-10001" finds QAVA10001.
+    const cdl = normalizeCdlNumber(term);
     query = query.or(
       [
         `full_name.ilike.*${term}*`,
         `driver_code.ilike.*${term}*`,
-        `cdl_number.ilike.*${compact}*`,
+        ...(cdl ? [`cdl_number.ilike.*${cdl}*`] : []),
       ].join(","),
     );
   }

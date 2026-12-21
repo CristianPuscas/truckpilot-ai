@@ -65,18 +65,24 @@ export const driverCodeSchema = z
       .regex(DRIVER_CODE_REGEX, "2–20 characters: letters, digits and hyphens (e.g. DRV-1042)"),
   );
 
+/** Canonical CDL number: spaces and hyphens removed, letters upper-cased. */
+export function normalizeCdlNumber(v: string): string {
+  return v.replace(/[\s-]+/g, "").toUpperCase();
+}
+
 /**
- * CDL number: spaces are ignored and letters upper-cased; 4–25 letters,
- * digits or hyphens (DB: length 4..25).
+ * CDL number: alphanumeric, 4–25 characters once spaces and hyphens are removed
+ * (so "ab-1234" and "AB1234" are the same CDL). The DB normalises the same way
+ * (trigger `normalize_cdl_number`, check `drivers_cdl_number_format`).
  */
 export const cdlNumberSchema = z
   .string({ error: "CDL number is required" })
-  .transform((v) => v.replace(/\s+/g, "").toUpperCase())
+  .transform(normalizeCdlNumber)
   .pipe(
     z
       .string()
       .min(1, "CDL number is required")
-      .regex(/^[A-Z0-9-]{4,25}$/, "4–25 letters, digits or hyphens"),
+      .regex(/^[A-Z0-9]{4,25}$/, "4–25 letters or digits (spaces and hyphens are ignored)"),
   );
 
 export const cdlStateSchema = z

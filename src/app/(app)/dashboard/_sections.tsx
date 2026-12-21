@@ -124,9 +124,9 @@ export async function DriverStatusSection({ scope }: ScopeProps) {
         />
       ) : (
         <div className="flex flex-col gap-3">
-          <DriverStatusDonut counts={overview.counts} total={overview.totalActive} />
+          <DriverStatusDonut counts={overview.counts} total={overview.totalActive} scope={overview.scope} />
           <div className="border-t pt-4">
-            <DriverAvailabilityBar counts={overview.availability} />
+            <DriverAvailabilityBar counts={overview.availability} scope={overview.scope} />
           </div>
           {!hasEvents ? (
             <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
@@ -171,7 +171,7 @@ export async function DriversNowSection({ scope }: ScopeProps) {
 
 export async function HosAlertsSection({ scope }: ScopeProps) {
   const requested = await scope;
-  const [{ engineActive, alerts }, { stats, staff }] = await Promise.all([
+  const [{ engineActive, alerts }, { stats, staff, scope: effective }] = await Promise.all([
     getHosAlerts(requested),
     loadStats(requested),
   ]);
@@ -190,6 +190,7 @@ export async function HosAlertsSection({ scope }: ScopeProps) {
           expiringItems: stats.expiring_items,
           canOpenSafety: can(staff.role, "safety.access"),
         }}
+        scope={effective}
       />
     </DashboardSection>
   );

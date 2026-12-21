@@ -54,11 +54,18 @@ describe("driverCodeSchema", () => {
 });
 
 describe("cdlNumberSchema", () => {
-  it("strips spaces and upper-cases", () => {
+  it("strips spaces and hyphens and upper-cases", () => {
     expect(cdlNumberSchema.parse("d123 4567 8901")).toBe("D12345678901");
-    expect(cdlNumberSchema.parse("ab-1234")).toBe("AB-1234");
+    expect(cdlNumberSchema.parse("ab-1234")).toBe("AB1234");
+    expect(cdlNumberSchema.parse("QAVA-10001")).toBe(cdlNumberSchema.parse("qava10001"));
+    expect(cdlNumberSchema.parse(" q-a va-1 0001 ")).toBe("QAVA10001");
   });
-  it("enforces 4–25 letters, digits or hyphens", () => {
+  it("counts length after normalisation", () => {
+    expect(cdlNumberSchema.safeParse("1-2-3").success).toBe(false);
+    expect(cdlNumberSchema.safeParse("12-34").success).toBe(true);
+    expect(cdlNumberSchema.safeParse(`${"1".repeat(25)}-`).success).toBe(true);
+  });
+  it("enforces 4–25 letters or digits", () => {
     expect(cdlNumberSchema.safeParse("123").success).toBe(false);
     expect(cdlNumberSchema.safeParse("1".repeat(26)).success).toBe(false);
     expect(cdlNumberSchema.safeParse("12*45").success).toBe(false);

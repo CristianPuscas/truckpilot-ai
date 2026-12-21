@@ -11,6 +11,7 @@ import {
   Users,
 } from "lucide-react";
 
+import { withScope } from "@/components/dashboard/scope-href";
 import { StatCard } from "@/components/shared/stat-card";
 
 export type DashboardStatsView = {
@@ -29,14 +30,6 @@ export type DashboardStatsView = {
   overdue_deliveries?: number;
   completed_loads_30d: number;
 };
-
-/**
- * Always carries the scope: the Drivers list defaults to "My drivers" for
- * dispatchers, so an "all" card must say `scope=all` to show the same set.
- */
-function withScope(href: string, scope: "all" | "mine"): string {
-  return `${href}${href.includes("?") ? "&" : "?"}scope=${scope}`;
-}
 
 /**
  * The ten headline numbers (SPEC §5), all straight from `get_dashboard_stats`.
