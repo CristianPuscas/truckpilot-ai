@@ -151,13 +151,16 @@ declare
   k   int;
   rec record;
 begin
-  -- Background history: one shift per day, days 9..2 ago (driver-specific start offset).
+  -- Background history: one 9.5 h on-duty shift per day, days 9..2 ago (driver-specific
+  -- start offset), with days 5 and 4 off (a 34 h restart "weekend"), so the 70 h/8-day
+  -- cycle stays realistic (8 straight days would be 76 h and a cycle violation).
   for rec in select * from (values
       ('DEMO-001', 6), ('DEMO-002', 7), ('DEMO-003', 8), ('DEMO-004', 5),
       ('DEMO-005', 9), ('DEMO-006', 4), ('DEMO-008', 10)) v(code, off_h)
   loop
     perform pg_temp.ev(rec.code, n - make_interval(days => 9, hours => rec.off_h + 12), 'off_duty');
     for k in reverse 9..2 loop
+      continue when k in (5, 4);
       perform pg_temp.std_day(rec.code, n - make_interval(days => k, hours => rec.off_h));
     end loop;
   end loop;

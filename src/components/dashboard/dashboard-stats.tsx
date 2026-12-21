@@ -104,11 +104,11 @@ export function DashboardStats({
         value={stats.hos_engine_active ? stats.hos_warnings : null}
         icon={Timer}
         tone={stats.hos_engine_active && (stats.hos_warnings ?? 0) > 0 ? "orange" : "slate"}
-        hint={stats.hos_engine_active ? "Near or past a limit" : "Engine activates in Phase 3"}
+        hint={stats.hos_engine_active ? "Warning, out of hours or violation" : "No HOS data yet"}
         info={
           stats.hos_engine_active
-            ? undefined
-            : "HOS engine activates in Phase 3. Until then no remaining-hours figures are computed or estimated."
+            ? "Active drivers whose current HOS engine snapshot (≤ 30 min old) is at warning, out of hours or violation. An operational aid, not a legal compliance determination."
+            : "No driver has duty-status events in the last 9 days, so no HOS snapshot exists yet. Nothing is estimated."
         }
         href={stats.hos_engine_active ? s("/hos?alert=warning") : undefined}
       />

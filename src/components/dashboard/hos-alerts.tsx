@@ -57,7 +57,8 @@ function QueueItem({
 }
 
 /**
- * HOS alerts (§4.4) plus the compliance queue counts from `get_dashboard_stats`.
+ * HOS alerts (§4.4) from current engine snapshots (the dashboard query refreshes
+ * stale ones first) plus the compliance queue counts from `get_dashboard_stats`.
  * Without engine snapshots it says so plainly — no remaining-hours numbers.
  */
 export function HosAlerts({
@@ -78,8 +79,8 @@ export function HosAlerts({
       {!engineActive ? (
         <EmptyState
           icon={Timer}
-          title="HOS engine not active yet"
-          description="Remaining drive, shift and cycle time are computed by the deterministic HOS engine, which activates in Phase 3. Until then no HOS figures are shown or estimated."
+          title="No HOS data yet"
+          description="Remaining drive, shift and cycle time are computed by the HOS engine from duty-status events. No driver has events in the last 9 days, so no HOS figures are shown or estimated."
           className="py-5"
         />
       ) : alerts.length === 0 ? (
@@ -93,7 +94,7 @@ export function HosAlerts({
         <ul className="divide-y">
           {alerts.map((a) => (
             <li key={a.driverId}>
-              <Link href={`/hos?driver=${a.driverId}`} className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-muted/50">
+              <Link href={`/hos/${a.driverId}`} className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-muted/50">
                 <CircleAlert className="size-4 shrink-0 text-orange-500" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[13px] font-medium">{a.driverName}</div>
@@ -113,6 +114,12 @@ export function HosAlerts({
           ))}
         </ul>
       )}
+      {engineActive ? (
+        <p className="text-[11px] leading-snug text-muted-foreground">
+          Live HOS engine snapshots (refreshed when older than 15 min). An operational aid, not a legal
+          compliance determination.
+        </p>
+      ) : null}
       <div className="mt-auto border-t pt-2">
         <p className="px-2 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
           Compliance queue

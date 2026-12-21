@@ -1,10 +1,12 @@
 import "server-only";
 
+import { cache } from "react";
 import { z } from "zod";
 
 import { requireStaff, type StaffSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { getCompanySettings } from "@/server/queries/settings";
+import { ensureFreshSnapshots } from "@/server/services/hos";
 
 /**
  * Dashboard reads (ARCHITECTURE_PLAN §4). Every number comes from the DB RPCs
@@ -14,6 +16,21 @@ import { getCompanySettings } from "@/server/queries/settings";
  */
 
 export type DashboardScope = "all" | "mine";
+
+/** Snapshots older than this are recomputed before the dashboard reads them. */
+export const DASHBOARD_HOS_MAX_AGE_MINUTES = 15;
+/** get_dashboard_stats counts a snapshot as current for 30 minutes (§4.2). */
+const HOS_SNAPSHOT_CURRENT_MS = 30 * 60_000;
+
+/**
+ * Phase 3 (§4.2): before HOS numbers are read, recompute stale engine snapshots
+ * (active drivers with events in the last 9 days; missing, > 15 min old, or older
+ * than an input change). Runs once per request; the caller has already passed
+ * requireStaff(). Never throws.
+ */
+const refreshHosSnapshots = cache(async () =>
+  ensureFreshSnapshots({ maxAgeMinutes: DASHBOARD_HOS_MAX_AGE_MINUTES, limit: 100 }),
+);
 
 /** `mine` only applies to dispatchers (drivers.dispatcher_id = auth.uid()). */
 export function effectiveScope(staff: StaffSession, requested: DashboardScope): DashboardScope {
@@ -52,6 +69,7 @@ export async function getDashboardStats(
 ): Promise<{ stats: DashboardStats; scope: DashboardScope; staff: StaffSession }> {
   const staff = await requireStaff();
   const scope = effectiveScope(staff, requested);
+  await refreshHosSnapshots();
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("get_dashboard_stats", { p_scope: scope });
   if (error) throw new Error(`get_dashboard_stats: ${error.message}`);
@@ -122,6 +140,9 @@ export type DriverStatusRow = {
   availability: string;
   activeLoadId: string | null;
   activeLoadNumber: string | null;
+  /** From the driver's current HOS snapshot (≤ 30 min old); null without one. */
+  driveRemainingMin: number | null;
+  hosAlertLevel: "ok" | "warning" | "out_of_hours" | "violation" | null;
 };
 
 export type DriverStatusOverview = {
@@ -150,6 +171,7 @@ export async function getDriverStatusOverview(
 ): Promise<DriverStatusOverview> {
   const staff = await requireStaff();
   const scope = effectiveScope(staff, requested);
+  await refreshHosSnapshots(); // availability uses the latest fresh HOS snapshot (§4.1)
   const supabase = await createClient();
 
   let query = supabase
@@ -185,6 +207,22 @@ export async function getDriverStatusOverview(
     )
     .slice(0, limit);
 
+  const hosByDriver = new Map<string, { drive: number; alert: DriverStatusRow["hosAlertLevel"] }>();
+  if (top.length) {
+    const { data: snaps, error: snapError } = await supabase
+      .from("v_driver_hos_latest")
+      .select("driver_id, drive_remaining_min, alert_level, computed_at")
+      .in(
+        "driver_id",
+        top.map((r) => r.driver_id),
+      )
+      .gt("computed_at", new Date(Date.now() - HOS_SNAPSHOT_CURRENT_MS).toISOString());
+    if (snapError) throw new Error(`v_driver_hos_latest: ${snapError.message}`);
+    for (const h of snaps ?? []) {
+      hosByDriver.set(h.driver_id, { drive: h.drive_remaining_min, alert: h.alert_level });
+    }
+  }
+
   return {
     counts,
     availability,
@@ -199,6 +237,8 @@ export async function getDriverStatusOverview(
       availability: r.availability,
       activeLoadId: r.active_load_id,
       activeLoadNumber: r.active_load_number,
+      driveRemainingMin: hosByDriver.get(r.driver_id)?.drive ?? null,
+      hosAlertLevel: hosByDriver.get(r.driver_id)?.alert ?? null,
     })),
   };
 }
@@ -231,8 +271,9 @@ export type HosAlert = {
 const ALERT_ORDER = { violation: 0, out_of_hours: 1, warning: 2 } as const;
 
 /**
- * Engine snapshots with a non-OK alert. Phase 1 has no engine, so this returns
- * `engineActive: false` and the UI shows an honest empty state (never a number).
+ * Current engine snapshots (≤ 30 min, refreshed first) with a non-OK alert.
+ * Without any snapshot this returns `engineActive: false` and the UI shows an
+ * honest empty state (never a number).
  */
 export async function getHosAlerts(
   requested: DashboardScope = "all",
@@ -240,6 +281,7 @@ export async function getHosAlerts(
 ): Promise<{ engineActive: boolean; alerts: HosAlert[] }> {
   const staff = await requireStaff();
   const scope = effectiveScope(staff, requested);
+  await refreshHosSnapshots();
   const supabase = await createClient();
 
   const { count: snapshotCount, error: countError } = await supabase
@@ -253,7 +295,9 @@ export async function getHosAlerts(
     .select(
       "driver_id, alert_level, limiting_factor, drive_remaining_min, shift_remaining_min, break_remaining_min, cycle_remaining_min, computed_at",
     )
-    .neq("alert_level", "ok");
+    .neq("alert_level", "ok")
+    // Same freshness rule as get_dashboard_stats.hos_warnings: only current snapshots.
+    .gt("computed_at", new Date(Date.now() - HOS_SNAPSHOT_CURRENT_MS).toISOString());
   if (error) throw new Error(`v_driver_hos_latest: ${error.message}`);
   const rows = z.array(hosAlertRowSchema).parse(data ?? []);
   if (!rows.length) return { engineActive: true, alerts: [] };

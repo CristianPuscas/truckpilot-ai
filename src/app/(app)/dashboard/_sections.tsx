@@ -162,6 +162,8 @@ export async function DriversNowSection({ scope }: ScopeProps) {
             activityState: d.activityState,
             since: d.statusSince ? formatInTz(d.statusSince, tz, "short") : null,
             activeLoadNumber: d.activeLoadNumber,
+            driveRemainingMin: d.driveRemainingMin,
+            hosAlertLevel: d.hosAlertLevel,
           }))}
         />
       )}

@@ -6,6 +6,7 @@ import { Cell, Pie, PieChart } from "recharts";
 import { withScope } from "@/components/dashboard/scope-href";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
+import { formatDurationClock } from "@/domain/format";
 import { getStatusStyle, TONE_HEX } from "@/lib/utils/status-styles";
 
 export type ActivityCounts = Record<
@@ -145,6 +146,16 @@ export type DriverStatusTableRow = {
   activityState: string;
   since: string | null;
   activeLoadNumber: string | null;
+  /** HOS engine drive time remaining (current snapshot); null without one. */
+  driveRemainingMin?: number | null;
+  hosAlertLevel?: "ok" | "warning" | "out_of_hours" | "violation" | null;
+};
+
+const DRIVE_TONE: Record<string, string> = {
+  ok: "text-foreground",
+  warning: "text-amber-600 dark:text-amber-400",
+  out_of_hours: "text-orange-600 dark:text-orange-400",
+  violation: "text-red-600 dark:text-red-400",
 };
 
 export function DriverStatusTable({ rows }: { rows: DriverStatusTableRow[] }) {
@@ -157,7 +168,7 @@ export function DriverStatusTable({ rows }: { rows: DriverStatusTableRow[] }) {
             <th className="py-2 pr-3 font-medium">Status</th>
             <th className="py-2 pr-3 font-medium">Since</th>
             <th className="py-2 pr-3 font-medium">Load</th>
-            <th className="py-2 text-right font-medium" title="Drive time remaining — HOS engine activates in Phase 3">
+            <th className="py-2 text-right font-medium" title="Drive time remaining from the current HOS engine snapshot">
               Drive left
             </th>
           </tr>
@@ -178,9 +189,19 @@ export function DriverStatusTable({ rows }: { rows: DriverStatusTableRow[] }) {
               <td className="py-2 pr-3 font-mono text-xs whitespace-nowrap">
                 {r.activeLoadNumber ?? <span className="text-muted-foreground">—</span>}
               </td>
-              <td className="py-2 text-right text-xs text-muted-foreground" title="HOS engine activates in Phase 3">
-                —
-              </td>
+              {r.driveRemainingMin == null ? (
+                <td className="py-2 text-right text-xs text-muted-foreground" title="No current HOS snapshot">
+                  —
+                </td>
+              ) : (
+                <td
+                  className={`py-2 text-right font-mono text-xs tabular-nums ${DRIVE_TONE[r.hosAlertLevel ?? "ok"] ?? ""}`}
+                >
+                  <Link href={`/hos/${r.driverId}`} className="hover:underline">
+                    {formatDurationClock(r.driveRemainingMin)}
+                  </Link>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
