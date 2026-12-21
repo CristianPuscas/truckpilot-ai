@@ -57,6 +57,8 @@ type DataTableProps<T> = {
   emptyState?: ReactNode;
   /** Whether the current URL has search/filters applied (switches the empty state). */
   isFiltered?: boolean;
+  /** Where "Clear filters" in the no-results state goes (default `?`). Use it to keep e.g. `?tab=`. */
+  clearFiltersHref?: string;
   className?: string;
 };
 
@@ -72,6 +74,7 @@ export function DataTable<T>({
   rowActions,
   emptyState,
   isFiltered = false,
+  clearFiltersHref = "?",
   className,
 }: DataTableProps<T>) {
   const router = useRouter();
@@ -151,7 +154,7 @@ export function DataTable<T>({
                         title="No results match your filters"
                         description="Try a different search term or clear the filters."
                         action={
-                          <Button variant="outline" size="sm" onClick={() => router.replace("?")}>
+                          <Button variant="outline" size="sm" onClick={() => router.replace(clearFiltersHref)}>
                             Clear filters
                           </Button>
                         }

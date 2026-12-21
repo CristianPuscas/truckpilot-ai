@@ -190,7 +190,10 @@ export function AddUserDialog() {
             </DialogFooter>
           </div>
         ) : (
-          <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-5">
+          // Only rendered after hydration (dialog content), so there is no
+          // no-JS path; method="post" still guarantees a native submit can
+          // never put the temporary password in the URL.
+          <form method="post" onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-5">
             <Tabs value={mode} onValueChange={(v) => setMode(v as Mode)}>
               <TabsList className="w-full">
                 {MODES.map(({ value, label, icon: Icon }) => (

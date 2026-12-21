@@ -11,6 +11,7 @@ import {
   Users,
 } from "lucide-react";
 
+import { withScope } from "@/components/dashboard/scope-href";
 import { StatCard } from "@/components/shared/stat-card";
 
 export type DashboardStatsView = {
@@ -29,11 +30,6 @@ export type DashboardStatsView = {
   overdue_deliveries?: number;
   completed_loads_30d: number;
 };
-
-function withScope(href: string, scope: "all" | "mine"): string {
-  if (scope !== "mine") return href;
-  return `${href}${href.includes("?") ? "&" : "?"}scope=mine`;
-}
 
 /**
  * The ten headline numbers (SPEC §5), all straight from `get_dashboard_stats`.
@@ -85,7 +81,7 @@ export function DashboardStats({
         icon={Activity}
         tone="amber"
         hint={onDutySplit}
-        href={s("/drivers?activity=driving,on_duty")}
+        href={s("/drivers?activity=driving,on_duty&status=active")}
       />
       <StatCard
         label="Sleeper berth"
@@ -93,7 +89,7 @@ export function DashboardStats({
         icon={BedDouble}
         tone="indigo"
         hint="Latest status: sleeper"
-        href={s("/drivers?activity=sleeper")}
+        href={s("/drivers?activity=sleeper&status=active")}
       />
       <StatCard
         label="On break"
@@ -101,7 +97,7 @@ export function DashboardStats({
         icon={Coffee}
         tone="sky"
         hint="Off duty mid-shift, < 10 h"
-        href={s("/drivers?activity=on_break")}
+        href={s("/drivers?activity=on_break&status=active")}
       />
       <StatCard
         label="HOS warnings"

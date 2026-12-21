@@ -70,3 +70,23 @@ export async function changeMyPassword(input: ChangePasswordInput): Promise<Acti
   });
   return ok();
 }
+
+/**
+ * Progressive-enhancement entry point for the change-password form
+ * (`useActionState` + `<form action>`): if the page hasn't hydrated, the
+ * passwords are POSTed in the request body to this action, never in a URL.
+ */
+export async function changeMyPasswordFormAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult | null> {
+  const text = (key: string) => {
+    const value = formData.get(key);
+    return typeof value === "string" ? value : "";
+  };
+  return changeMyPassword({
+    currentPassword: text("currentPassword"),
+    password: text("password"),
+    confirmPassword: text("confirmPassword"),
+  });
+}

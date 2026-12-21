@@ -25,3 +25,40 @@ npm run dev
 | `npm run lint` | ESLint |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm test` / `npm run test:watch` | Vitest unit tests (`src/**/*.test.ts`) |
+| `npm run test:e2e` | Playwright browser checks in `e2e/` against a running server (see [End-to-end tests](#end-to-end-tests-playwright)) |
+
+### End-to-end tests (Playwright)
+
+The specs in `e2e/` drive an already running server; they never start one.
+
+```bash
+npm run build && npm run start -- -p 3800    # in another terminal
+E2E_BASE_URL=http://localhost:3800 \
+E2E_ADMIN_EMAIL=demo.admin@truckpilot-demo.test \
+E2E_DISPATCHER_EMAIL=demo.dispatcher@truckpilot-demo.test \
+E2E_SAFETY_EMAIL=demo.safety@truckpilot-demo.test \
+E2E_PASSWORD=... \
+npm run test:e2e
+```
+
+| Variable | Used by |
+| --- | --- |
+| `E2E_BASE_URL` | All specs (default `http://localhost:3000`) |
+| `E2E_EMAIL`, `E2E_PASSWORD` | `auth-no-js.spec.ts`: the successful no-JS sign-in case (skipped if unset) |
+| `E2E_ADMIN_EMAIL`, `E2E_DISPATCHER_EMAIL`, `E2E_SAFETY_EMAIL`, `E2E_PASSWORD` | `drivers.spec.ts`, `fleet.spec.ts` (Phase 2 role checks; skipped unless all are set). With the local demo users (`npm run seed:demo-users`) the password is `DEMO_USER_PASSWORD` from `.env.local`. |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Cleanup of the Phase 2 specs (signed in as the admin user, RLS applies). Read from `.env.local` automatically when not set; must point at the same database as the server under test. |
+
+The Phase 2 specs create rows tagged `QA-E2E-<run>-*` (drivers, trucks, one assignment)
+and delete them in `afterAll`, including rows the UI deliberately can't delete (a driver
+with assignment history). Audit-log entries for those changes stay, as audit logs are
+append-only. Point them only at a local or staging database.
+
+### One `.next` per build
+
+`next build` and `next start` read and write the repo's `.next` directory. Only one
+`next build` / `next start` may use it at a time: a second build overwrites the chunks a
+running server is serving (pages then fail to hydrate, and stale server-action IDs break
+forms). Parallel agents or a second checkout must build into a copy of the repo (e.g.
+`rsync -a --exclude .next ./ /tmp/tp-copy/ && cd /tmp/tp-copy && npm run build`), or wait
+for the other server to stop. Don't run `next dev` alongside a build in the same
+directory either.

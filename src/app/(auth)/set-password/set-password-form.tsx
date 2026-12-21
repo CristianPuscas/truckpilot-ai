@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useActionState, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { PasswordInput } from "@/components/settings/password-input";
@@ -13,10 +13,12 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field
 import { Input } from "@/components/ui/input";
 import { setPasswordSchema, type SetPasswordInput } from "@/lib/validation/auth";
 import { applyServerFieldErrors } from "@/lib/validation/form-errors";
-import { setPassword } from "@/server/actions/auth";
+import { setPassword, setPasswordFormAction } from "@/server/actions/auth";
 
 export function SetPasswordForm({ email }: { email: string | null }) {
   const [formError, setFormError] = useState<string | null>(null);
+  // No-JS fallback (see setPasswordFormAction): only used if the page never hydrates.
+  const [fallbackResult, fallbackAction] = useActionState(setPasswordFormAction, null);
   const form = useForm<SetPasswordInput>({
     resolver: zodResolver(setPasswordSchema),
     defaultValues: { password: "", confirmPassword: "" },
@@ -32,12 +34,16 @@ export function SetPasswordForm({ email }: { email: string | null }) {
     }
   }
 
+  const shownError = formError ?? (fallbackResult && !fallbackResult.ok ? fallbackResult.error.message : null);
+
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-6">
-      {formError ? (
+    // `action` renders method="POST" to the server action: an unhydrated
+    // submit never puts the password in the URL (see login-form.tsx).
+    <form action={fallbackAction} onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-6">
+      {shownError ? (
         <Alert variant="destructive">
           <AlertCircle aria-hidden />
-          <AlertDescription>{formError}</AlertDescription>
+          <AlertDescription>{shownError}</AlertDescription>
         </Alert>
       ) : null}
       <FieldGroup>

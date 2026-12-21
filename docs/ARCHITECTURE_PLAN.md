@@ -203,7 +203,7 @@ The migration inserts the row: `insert ... values (1, 'Unconfigured Company', ..
 | full_name | text | NN | length 1..120 |
 | phone | text | null | phone check as in profiles |
 | email | citext | null | |
-| cdl_number | text | NN | length 4..25 |
+| cdl_number | text | NN | canonical: spaces/hyphens removed, upper-case (trigger `normalize_cdl_number`); `^[A-Z0-9]{4,25}$` |
 | cdl_state | char(2) | NN | state check (spec "State" = CDL issuing state) |
 | cdl_class | cdl_class | null | |
 | cdl_expires_on | date | NN | |
@@ -1081,7 +1081,7 @@ Group headings: "Operations" (Dashboard, Drivers, Fleet, Loads), "Compliance" (H
 export const PERMISSIONS = {
   'users.manage': ['admin'], 'settings.manage': ['admin'],
   'drivers.write': ['admin','safety'], 'drivers.delete': ['admin'],
-  'fleet.write': ['admin','dispatcher'], 'assignments.write': ['admin','dispatcher'],
+  'fleet.write': ['admin','dispatcher'], 'fleet.delete': ['admin'], 'assignments.write': ['admin','dispatcher'],
   'loads.write': ['admin','dispatcher'], 'loads.reopen': ['admin'],
   'duty_events.write': ['admin','safety'], 'corrections.request': ['admin','dispatcher','safety'],
   'corrections.review': ['admin','safety'],
@@ -1255,6 +1255,9 @@ pgTAP tests assert that this map and the RLS matrix agree.
   - A dispatcher cannot create or edit drivers in the UI or through a direct call.
   - Every change appears in audit_logs.
   - Driver-related dashboard counts update after a change (`revalidatePath('/dashboard')`).
+- **Known limitations (accepted):**
+  - Not-found detail pages (`/drivers/<unknown id>`, `/trucks/<unknown id>`, `/trucks/trailers/<unknown id>`) render the not-found UI but answer **HTTP 200**, not 404. With `cacheComponents` (PPR) the static shell is streamed with status 200 before the dynamic part calls `notFound()`, and the status can no longer change. The page content (not-found UI) is correct; only the status code differs. Revisit if a crawler/monitoring need for real 404s appears (would require resolving the record before any shell is sent).
+  - CDL numbers are compared in canonical form only (spaces and hyphens removed, upper-case) in both the app (`cdlNumberSchema`) and the DB (trigger + `drivers_cdl_number_format`); the original punctuation a user typed is not kept.
 
 ### PHASE 3: HOS engine, duty events, corrections, timeline, cycle calculator
 - **Domain:** the full `src/domain/hos/*` per §5 plus the test catalogue in §5.5. Target ≥ 95% line coverage for `src/domain/hos`.
@@ -1452,7 +1455,7 @@ pgTAP tests assert that this map and the RLS matrix agree.
 ---
 
 ## 9. Open questions for the product owner (do not block Phase 1)
-1. Carrier operating schedule (60/7 vs 70/8) and the 24-hour period start time.
+1. ~~Carrier operating schedule (60/7 vs 70/8)~~ **Decided 2026-12-21 by the product owner: 70-hour / 8-day** (matches the `company_settings.hos_cycle_rule` default `us_70_8`; 60/7 stays selectable in Settings). Still open: the 24-hour period start time (default: midnight, home terminal time).
 2. Should dispatchers be able to enter manual duty-status events, or only Safety and admin (current plan: Safety and admin)?
 3. Should the correction workflow require driver acknowledgement? FMCSA requires driver approval of carrier-proposed ELD edits; that is out of scope here because this system is not an ELD.
 4. Required-document rules for "missing documents" (§Phase 5).

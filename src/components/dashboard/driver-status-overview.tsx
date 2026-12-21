@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Cell, Pie, PieChart } from "recharts";
 
+import { withScope } from "@/components/dashboard/scope-href";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { getStatusStyle, TONE_HEX } from "@/lib/utils/status-styles";
@@ -26,9 +27,12 @@ const config = Object.fromEntries(
 export function DriverStatusDonut({
   counts,
   total,
+  scope,
 }: {
   counts: ActivityCounts;
   total: number;
+  /** Effective dashboard scope; links reproduce exactly the counted set. */
+  scope: "all" | "mine";
 }) {
   const data = ORDER.map((k) => ({ state: k, value: counts[k], fill: `var(--color-${k})` })).filter(
     (d) => d.value > 0,
@@ -67,7 +71,7 @@ export function DriverStatusDonut({
         {ORDER.map((k) => (
           <li key={k} className="flex items-center justify-between gap-2">
             <Link
-              href={`/drivers?activity=${k}`}
+              href={withScope(`/drivers?activity=${k}&status=active`, scope)}
               className="flex min-w-0 items-center gap-2 text-muted-foreground hover:text-foreground"
             >
               <span aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ background: config[k].color }} />
@@ -90,8 +94,11 @@ const AVAILABILITY = [
 /** Availability split of active drivers (`v_driver_current_status.availability`). */
 export function DriverAvailabilityBar({
   counts,
+  scope,
 }: {
   counts: Record<"available" | "on_load" | "unavailable", number>;
+  /** Effective dashboard scope; links reproduce exactly the counted set. */
+  scope: "all" | "mine";
 }) {
   const total = counts.available + counts.on_load + counts.unavailable;
   return (
@@ -115,7 +122,7 @@ export function DriverAvailabilityBar({
         {AVAILABILITY.map((a) => (
           <li key={a.key}>
             <Link
-              href={`/drivers?availability=${a.key}`}
+              href={withScope(`/drivers?availability=${a.key}&status=active`, scope)}
               className="flex min-w-0 flex-col rounded-md border px-2.5 py-1.5 hover:border-primary/40 hover:bg-muted/40"
             >
               <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">

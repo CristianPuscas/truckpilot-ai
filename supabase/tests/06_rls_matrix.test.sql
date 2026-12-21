@@ -67,7 +67,7 @@ end $$;
 
 -- 06_rls_matrix: the §3.2 policy matrix. SELECT visibility for every table/view per
 -- role (admin, dispatcher, safety, inactive, anon) and the important write rules.
-select plan(199);
+select plan(204);
 
 select pg_temp.mk_user('a0000000-0000-4000-8000-000000000001', 'rm.admin@tests.truckpilot.test', 'admin');
 select pg_temp.mk_user('a0000000-0000-4000-8000-000000000002', 'rm.dispatcher@tests.truckpilot.test', 'dispatcher');
@@ -135,6 +135,7 @@ insert into fx values
   ('notifications',               $$id = '0f000000-0000-4000-8000-000000000001'$$, 'd'),
   ('v_driver_current_status',     $$driver_id = 'd0000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('v_driver_current_assignment', $$driver_id = 'd0000000-0000-4000-8000-000000000001'$$, 'ads'),
+  ('v_drivers_list',              $$id = 'd0000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('v_duty_events_effective',     $$id = 'f0000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('v_duty_events_history',       $$id = 'f0000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('v_driver_hos_latest',         $$driver_id = 'd0000000-0000-4000-8000-000000000001'$$, 'ads'),
@@ -197,7 +198,7 @@ select is(pg_temp.affected($$delete from public.drivers where id = 'd0000000-000
 select throws_ok($$delete from public.drivers where id = 'd0000000-0000-4000-8000-000000000001'$$, '23503', null,
                  'a driver with history cannot be hard-deleted (FK restrict)');
 
--- trucks / trailers: insert/update A,D; delete A
+-- trucks / trailers: insert/update A,D (fleet.write); delete A (fleet.delete)
 select pg_temp.as_user('a0000000-0000-4000-8000-000000000003');
 select throws_ok($$insert into public.trucks (unit_number) values ('TST-RM-S1')$$, '42501', null, 'safety cannot create trucks');
 select throws_ok($$insert into public.trailers (unit_number) values ('TST-RM-S2')$$, '42501', null, 'safety cannot create trailers');

@@ -130,6 +130,8 @@ export type DriverStatusOverview = {
   availability: Record<"available" | "on_load" | "unavailable", number>;
   totalActive: number;
   drivers: DriverStatusRow[];
+  /** Scope actually applied (dispatchers only may narrow to "mine"). */
+  scope: DashboardScope;
 };
 
 /** Priority for the top-10 table: who is working right now comes first. */
@@ -187,6 +189,7 @@ export async function getDriverStatusOverview(
     counts,
     availability,
     totalActive: rows.length,
+    scope,
     drivers: top.map((r) => ({
       driverId: r.driver_id,
       driverCode: r.driver_code,
