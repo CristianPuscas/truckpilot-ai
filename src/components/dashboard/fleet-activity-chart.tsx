@@ -1,0 +1,263 @@
+"use client";
+
+import { BarChart3, Table2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { formatCalendarDate } from "@/domain/format";
+import { cn } from "@/lib/utils";
+
+export type FleetActivityPoint = {
+  day: string;
+  driving_hours: number;
+  on_duty_hours: number;
+  loads_picked_up: number;
+  loads_delivered: number;
+  loads_created: number;
+};
+
+// Validated (dataviz validator, light surface): all checks pass.
+const loadsConfig = {
+  loads_delivered: { label: "Delivered", color: "#2563eb" },
+  loads_picked_up: { label: "Picked up", color: "#0d9488" },
+} satisfies ChartConfig;
+
+const hoursConfig = {
+  driving_hours: { label: "Driving hours", color: "#7c3aed" },
+} satisfies ChartConfig;
+
+const nf = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+
+function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+}: {
+  value: T;
+  options: ReadonlyArray<{ value: T; label: React.ReactNode; title?: string }>;
+  onChange: (v: T) => void;
+  label: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex h-7 items-center rounded-md border bg-muted/50 p-0.5 text-xs">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          title={o.title}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "flex h-full items-center gap-1 rounded-[5px] px-2 font-medium transition-colors",
+            value === o.value
+              ? "bg-card text-foreground shadow-xs ring-1 ring-border"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Legend({ items }: { items: Array<{ label: string; color: string; kind: "bar" | "line" }> }) {
+  return (
+    <div className="flex items-center gap-3 text-xs text-muted-foreground">
+      {items.map((i) => (
+        <span key={i.label} className="inline-flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className={i.kind === "bar" ? "size-2.5 rounded-[3px]" : "h-0.5 w-3 rounded-full"}
+            style={{ background: i.color }}
+          />
+          {i.label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Fleet activity from `get_fleet_activity(14)` (§4.3). Loads and hours have
+ * different units, so they are two aligned panels sharing the day axis and one
+ * synced tooltip, never a dual-axis chart. A table view carries every value.
+ */
+export function FleetActivityChart({ data }: { data: FleetActivityPoint[] }) {
+  const [range, setRange] = useState<"7" | "14">("14");
+  const [view, setView] = useState<"chart" | "table">("chart");
+
+  const rows = useMemo(
+    () =>
+      data.slice(range === "7" ? -7 : -14).map((d) => ({
+        ...d,
+        label: formatCalendarDate(d.day, "short"),
+        fullLabel: formatCalendarDate(d.day, "weekday"),
+      })),
+    [data, range],
+  );
+
+  const totals = rows.reduce(
+    (acc, r) => ({
+      delivered: acc.delivered + r.loads_delivered,
+      pickedUp: acc.pickedUp + r.loads_picked_up,
+      driving: acc.driving + r.driving_hours,
+    }),
+    { delivered: 0, pickedUp: 0, driving: 0 },
+  );
+
+  const tickInterval = range === "7" ? 0 : 1;
+  const labelFor = (_: unknown, payload: ReadonlyArray<{ payload?: { fullLabel?: string } }>) =>
+    payload?.[0]?.payload?.fullLabel ?? "";
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <dl className="flex gap-6">
+          {[
+            { label: "Delivered", value: totals.delivered, color: loadsConfig.loads_delivered.color },
+            { label: "Picked up", value: totals.pickedUp, color: loadsConfig.loads_picked_up.color },
+            { label: "Driving hours", value: totals.driving, color: hoursConfig.driving_hours.color },
+          ].map((t) => (
+            <div key={t.label} className="min-w-0">
+              <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span aria-hidden className="h-0.5 w-3 rounded-full" style={{ background: t.color }} />
+                {t.label}
+              </dt>
+              <dd className="mt-1 text-xl font-semibold tracking-tight tabular-nums">
+                {nf.format(t.value)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <div className="flex items-center gap-2">
+          <Segmented
+            label="Range"
+            value={range}
+            onChange={setRange}
+            options={[
+              { value: "7", label: "7 days" },
+              { value: "14", label: "14 days" },
+            ]}
+          />
+          <Segmented
+            label="View"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "chart", label: <BarChart3 className="size-3.5" />, title: "Chart view" },
+              { value: "table", label: <Table2 className="size-3.5" />, title: "Table view" },
+            ]}
+          />
+        </div>
+      </div>
+
+      {view === "table" ? (
+        <div className="max-h-[320px] overflow-auto rounded-md border scrollbar-thin">
+          <Table>
+            <TableHeader className="sticky top-0 bg-muted">
+              <TableRow>
+                <TableHead className="h-8 text-xs">Day</TableHead>
+                <TableHead className="h-8 text-right text-xs">Picked up</TableHead>
+                <TableHead className="h-8 text-right text-xs">Delivered</TableHead>
+                <TableHead className="h-8 text-right text-xs">Created</TableHead>
+                <TableHead className="h-8 text-right text-xs">Driving h</TableHead>
+                <TableHead className="h-8 text-right text-xs">On duty h</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {[...rows].reverse().map((r) => (
+                <TableRow key={r.day}>
+                  <TableCell className="py-1.5 text-xs">{r.fullLabel}</TableCell>
+                  <TableCell className="py-1.5 text-right text-xs tabular-nums">{r.loads_picked_up}</TableCell>
+                  <TableCell className="py-1.5 text-right text-xs tabular-nums">{r.loads_delivered}</TableCell>
+                  <TableCell className="py-1.5 text-right text-xs tabular-nums">{r.loads_created}</TableCell>
+                  <TableCell className="py-1.5 text-right text-xs tabular-nums">{nf.format(r.driving_hours)}</TableCell>
+                  <TableCell className="py-1.5 text-right text-xs tabular-nums">{nf.format(r.on_duty_hours)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-foreground">Loads per day</span>
+            <Legend
+              items={[
+                { label: "Delivered", color: loadsConfig.loads_delivered.color, kind: "bar" },
+                { label: "Picked up", color: loadsConfig.loads_picked_up.color, kind: "bar" },
+              ]}
+            />
+          </div>
+          <ChartContainer config={loadsConfig} className="aspect-auto h-[150px] w-full">
+            <BarChart data={rows} syncId="fleet-activity" barGap={2} margin={{ top: 6, right: 4, left: 0, bottom: 0 }}>
+              <CartesianGrid vertical={false} strokeWidth={1} />
+              <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={6} interval={tickInterval} hide />
+              <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={32} tickMargin={4} />
+              <ChartTooltip
+                cursor={{ fill: "var(--muted)" }}
+                content={<ChartTooltipContent indicator="line" labelFormatter={labelFor} />}
+              />
+              <Bar dataKey="loads_delivered" fill="var(--color-loads_delivered)" radius={[4, 4, 0, 0]} maxBarSize={14} />
+              <Bar dataKey="loads_picked_up" fill="var(--color-loads_picked_up)" radius={[4, 4, 0, 0]} maxBarSize={14} />
+            </BarChart>
+          </ChartContainer>
+          <div className="mt-2 flex items-center justify-between">
+            <span className="text-xs font-medium text-foreground">Fleet driving hours</span>
+            <Legend items={[{ label: "Driving hours", color: hoursConfig.driving_hours.color, kind: "line" }]} />
+          </div>
+          <ChartContainer config={hoursConfig} className="aspect-auto h-[120px] w-full">
+            <AreaChart data={rows} syncId="fleet-activity" margin={{ top: 6, right: 4, left: 0, bottom: 0 }}>
+              <defs>
+                <linearGradient id="fleet-hours-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--color-driving_hours)" stopOpacity={0.16} />
+                  <stop offset="100%" stopColor="var(--color-driving_hours)" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid vertical={false} strokeWidth={1} />
+              <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} interval={tickInterval} />
+              <YAxis tickLine={false} axisLine={false} width={32} tickMargin={4} />
+              <ChartTooltip
+                cursor={{ stroke: "var(--border)", strokeWidth: 1 }}
+                content={<ChartTooltipContent indicator="line" labelFormatter={labelFor} />}
+              />
+              <Area
+                dataKey="driving_hours"
+                type="monotone"
+                stroke="var(--color-driving_hours)"
+                strokeWidth={2}
+                fill="url(#fleet-hours-fill)"
+                activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--card)" }}
+              />
+            </AreaChart>
+          </ChartContainer>
+        </div>
+      )}
+    </div>
+  );
+}

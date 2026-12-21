@@ -1,0 +1,136 @@
+import { CircleAlert, FileWarning, Gavel, ShieldAlert, Timer } from "lucide-react";
+import Link from "next/link";
+
+import { EmptyState } from "@/components/shared/empty-state";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { formatDurationClock } from "@/domain/format";
+
+export type HosAlertView = {
+  driverId: string;
+  driverName: string;
+  driverCode: string;
+  alertLevel: "warning" | "out_of_hours" | "violation";
+  limitingFactor: string | null;
+  driveRemainingMin: number;
+  shiftRemainingMin: number;
+  cycleRemainingMin: number;
+};
+
+export type ComplianceQueue = {
+  openViolations: number;
+  pendingCorrections: number;
+  expiringItems: number;
+  /** Safety module links only for roles that can open it. */
+  canOpenSafety: boolean;
+};
+
+function QueueItem({
+  icon: Icon,
+  label,
+  value,
+  href,
+}: {
+  icon: typeof Gavel;
+  label: string;
+  value: number;
+  href?: string;
+}) {
+  const inner = (
+    <>
+      <span className="flex items-center gap-2 text-muted-foreground">
+        <Icon className="size-3.5" aria-hidden />
+        {label}
+      </span>
+      <span className={value > 0 ? "font-semibold text-foreground tabular-nums" : "tabular-nums text-muted-foreground"}>
+        {value}
+      </span>
+    </>
+  );
+  return href ? (
+    <Link href={href} className="flex items-center justify-between rounded-md px-2 py-1.5 text-[13px] hover:bg-muted">
+      {inner}
+    </Link>
+  ) : (
+    <div className="flex items-center justify-between px-2 py-1.5 text-[13px]">{inner}</div>
+  );
+}
+
+/**
+ * HOS alerts (§4.4) plus the compliance queue counts from `get_dashboard_stats`.
+ * Without engine snapshots it says so plainly — no remaining-hours numbers.
+ */
+export function HosAlerts({
+  engineActive,
+  alerts,
+  queue,
+}: {
+  engineActive: boolean;
+  alerts: HosAlertView[];
+  queue: ComplianceQueue;
+}) {
+  return (
+    <div className="flex h-full flex-col gap-3">
+      {!engineActive ? (
+        <EmptyState
+          icon={Timer}
+          title="HOS engine not active yet"
+          description="Remaining drive, shift and cycle time are computed by the deterministic HOS engine, which activates in Phase 3. Until then no HOS figures are shown or estimated."
+          className="py-5"
+        />
+      ) : alerts.length === 0 ? (
+        <EmptyState
+          icon={Timer}
+          title="No HOS alerts"
+          description="Every active driver is within the configured warning thresholds."
+          className="py-5"
+        />
+      ) : (
+        <ul className="divide-y">
+          {alerts.map((a) => (
+            <li key={a.driverId}>
+              <Link href={`/hos?driver=${a.driverId}`} className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-muted/50">
+                <CircleAlert className="size-4 shrink-0 text-orange-500" aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[13px] font-medium">{a.driverName}</div>
+                  <div className="font-mono text-[11px] text-muted-foreground">
+                    {a.driverCode}
+                    {a.limitingFactor ? ` · limit: ${a.limitingFactor}` : null}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <StatusBadge domain="hosAlert" value={a.alertLevel} />
+                  <div className="mt-1 font-mono text-[11px] text-muted-foreground tabular-nums">
+                    D {formatDurationClock(a.driveRemainingMin)} · S {formatDurationClock(a.shiftRemainingMin)}
+                  </div>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-auto border-t pt-2">
+        <p className="px-2 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+          Compliance queue
+        </p>
+        <QueueItem
+          icon={ShieldAlert}
+          label="Open violations"
+          value={queue.openViolations}
+          href={queue.canOpenSafety ? "/safety?view=violations" : undefined}
+        />
+        <QueueItem
+          icon={Gavel}
+          label="Pending log corrections"
+          value={queue.pendingCorrections}
+          href="/hos?view=corrections"
+        />
+        <QueueItem
+          icon={FileWarning}
+          label="Expiring or expired items"
+          value={queue.expiringItems}
+          href={queue.canOpenSafety ? "/safety?view=expirations" : "/documents?expiry=expiring,expired"}
+        />
+      </div>
+    </div>
+  );
+}
