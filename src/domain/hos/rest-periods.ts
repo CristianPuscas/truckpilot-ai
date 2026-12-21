@@ -184,7 +184,7 @@ export function timeIn(tl: Timeline, a: number, b: number, which: "driving" | "o
 export function lastRestartEndAt(tl: Timeline, t: number): number | null {
   let result: number | null = null;
   for (const r of tl.restarts) {
-    if (r.start + minutes(tl.limits.restartMin) < t) result = Math.min(r.end, t);
+    if (r.start + minutes(tl.limits.restartMin) <= t) result = Math.min(r.end, t);
   }
   return result;
 }

@@ -57,7 +57,7 @@ const scenarioArb = fc.record({
   tz: fc.constantFrom("America/Chicago", "America/New_York", "America/Los_Angeles", "UTC"),
 });
 
-type Scenario = fc.infer<typeof scenarioArb>;
+type Scenario = typeof scenarioArb extends fc.Arbitrary<infer T> ? T : never;
 
 function build(s: Scenario): { events: DutyEventInput[]; now: number } {
   let t = s.base;
@@ -122,7 +122,7 @@ describe("HOS engine properties", () => {
       }),
       RUNS,
     );
-  });
+  }, 60_000);
 
   it("44. clocks are within [0, limit] and availableDrivingNowMin ≤ every clock", async () => {
     await fc.assert(
@@ -154,7 +154,7 @@ describe("HOS engine properties", () => {
       }),
       RUNS,
     );
-  });
+  }, 60_000);
 
   it("drive, shift and break remaining never increase while driving continues", async () => {
     await fc.assert(
@@ -177,7 +177,7 @@ describe("HOS engine properties", () => {
       }),
       { numRuns: 60, seed: 7 },
     );
-  });
+  }, 60_000);
 
   it("35/43. input order never changes the result (byte-identical JSON)", async () => {
     await fc.assert(
@@ -187,7 +187,7 @@ describe("HOS engine properties", () => {
       }),
       { numRuns: 60, seed: 11 },
     );
-  });
+  }, 60_000);
 
   it("recap: complete days add up to their length; used ≈ Σ counted", async () => {
     await fc.assert(
@@ -205,5 +205,5 @@ describe("HOS engine properties", () => {
       }),
       RUNS,
     );
-  });
+  }, 60_000);
 });

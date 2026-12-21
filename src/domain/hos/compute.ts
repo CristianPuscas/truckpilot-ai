@@ -123,7 +123,6 @@ export function computeHos(input: HosInput): HosResult {
   const driveRemainingMs = st.driveLimitMs - st.drivenMs;
   const shiftRemainingMs = st.windowLimitMs - st.elapsedMs;
   const breakRemainingMs = breakAfterMs - br.counterMs;
-  const cycleRemainingMs = cyc.limitMs - cycleUsedMs;
 
   const clocksMin = {
     drive: floorMin(driveRemainingMs),
