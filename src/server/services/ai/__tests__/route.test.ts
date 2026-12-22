@@ -12,7 +12,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => fake.client 
 import { createFakeDb } from "../../__tests__/fake-supabase";
 import { toDisplayMessages } from "@/server/queries/ai";
 
-const STAFF = { userId: "a0000000-0000-4000-8000-000000000002", email: "d@x.test", fullName: "Dee", role: "dispatcher" };
+const STAFF = { userId: "a0000000-0000-4000-8000-000000000002", email: "d@x.test", fullName: "Dee", role: "dispatcher", locale: "en" };
 
 function post(body: unknown) {
   return new Request("http://localhost/api/assistant", {

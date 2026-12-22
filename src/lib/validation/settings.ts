@@ -1,48 +1,49 @@
 import { z } from "zod";
 
-import { optionalText, timeZoneSchema } from "./common";
+import { optionalText, timeZoneSchema, v } from "./common";
 
 export const HOS_CYCLE_RULES = ["us_60_7", "us_70_8"] as const;
 export type HosCycleRule = (typeof HOS_CYCLE_RULES)[number];
 
+/** English labels (UI: settings `company.hos.cycles.<rule>`). */
 export const HOS_CYCLE_LABELS: Record<HosCycleRule, string> = {
   us_60_7: "60 hours / 7 days",
   us_70_8: "70 hours / 8 days",
 };
 
-function intInRange(label: string, min: number, max: number) {
+function intInRange(_label: string, min: number, max: number) {
   return z
-    .number({ error: `${label} is required` })
-    .int(`${label} must be a whole number`)
-    .min(min, `${label} must be at least ${min}`)
-    .max(max, `${label} must be at most ${max}`);
+    .number({ error: v("numberRequired") })
+    .int(v("wholeNumber"))
+    .min(min, v("min", { min }))
+    .max(max, v("max", { max }));
 }
 
 /** Company settings form (singleton `company_settings`, plan §2.2). */
 export const companySettingsSchema = z.object({
   companyName: z
-    .string({ error: "Company name is required" })
+    .string({ error: v("companyNameRequired") })
     .trim()
-    .min(1, "Company name is required")
-    .max(160, "Company name must be at most 160 characters"),
+    .min(1, v("companyNameRequired"))
+    .max(160, v("maxLength", { max: 160 })),
   usdotNumber: z
     .string()
     .trim()
-    .refine((v) => v === "" || /^[0-9]{1,8}$/.test(v), "USDOT number is 1–8 digits")
-    .transform((v) => (v === "" ? null : v)),
+    .refine((value) => value === "" || /^[0-9]{1,8}$/.test(value), v("usdot"))
+    .transform((value) => (value === "" ? null : value)),
   mcNumber: z
     .string()
     .trim()
-    .max(20, "MC number must be at most 20 characters")
-    .refine((v) => v === "" || /^(MC-?)?[0-9]{1,8}$/i.test(v), "MC number is up to 8 digits, optionally prefixed MC-")
-    .transform((v) => (v === "" ? null : v.toUpperCase())),
+    .max(20, v("maxLength", { max: 20 }))
+    .refine((value) => value === "" || /^(MC-?)?[0-9]{1,8}$/i.test(value), v("mc"))
+    .transform((value) => (value === "" ? null : value.toUpperCase())),
   homeTerminalTimezone: timeZoneSchema,
   homeTerminalAddress: optionalText(300, "Address"),
-  hosCycleRule: z.enum(HOS_CYCLE_RULES, { error: "Choose a cycle" }),
+  hosCycleRule: z.enum(HOS_CYCLE_RULES, { error: v("cycleRequired") }),
   hosDayStartTime: z
     .string()
-    .regex(/^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$/, "Use HH:MM (24-hour)")
-    .transform((v) => v.slice(0, 5)),
+    .regex(/^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$/, v("time24"))
+    .transform((value) => value.slice(0, 5)),
   hosSplitSleeperEnabled: z.boolean(),
   hosRestart34Enabled: z.boolean(),
   hosAdverseDrivingEnabled: z.boolean(),
@@ -56,10 +57,10 @@ export const companySettingsSchema = z.object({
   cdlExpiryAlertDays: intInRange("CDL expiry alert", 1, 365),
   requireIndependentCorrectionReview: z.boolean(),
   planningAvgSpeedMph: z
-    .number({ error: "Planning speed is required" })
-    .min(20, "Planning speed must be at least 20 mph")
-    .max(70, "Planning speed must be at most 70 mph")
-    .refine((v) => Math.abs(Math.round(v * 10) - v * 10) < 1e-9, "Use at most one decimal place"),
+    .number({ error: v("numberRequired") })
+    .min(20, v("speedMin", { min: 20 }))
+    .max(70, v("speedMax", { max: 70 }))
+    .refine((value) => Math.abs(Math.round(value * 10) - value * 10) < 1e-9, v("oneDecimal")),
   aiEnabled: z.boolean(),
 });
 

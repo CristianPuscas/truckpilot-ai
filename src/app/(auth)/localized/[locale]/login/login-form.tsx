@@ -11,6 +11,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/i18n/client";
 import { loginSchema, type LoginInput } from "@/lib/validation/auth";
 import { applyServerFieldErrors } from "@/lib/validation/form-errors";
 import { signIn, signInFormAction } from "@/server/actions/auth";
@@ -22,6 +23,7 @@ import { signIn, signInFormAction } from "@/server/actions/auth";
  * notice); see page.tsx.
  */
 export function LoginForm({ params }: { params?: ReactNode }) {
+  const t = useT("auth");
   const [formError, setFormError] = useState<string | null>(null);
   // No-JS fallback (see signInFormAction): only used if the page never hydrates.
   const [fallbackResult, fallbackAction] = useActionState(signInFormAction, null);
@@ -75,7 +77,7 @@ export function LoginForm({ params }: { params?: ReactNode }) {
           control={form.control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="login-email">Email</FieldLabel>
+              <FieldLabel htmlFor="login-email">{t("fields.email")}</FieldLabel>
               <Input
                 {...field}
                 id="login-email"
@@ -83,7 +85,7 @@ export function LoginForm({ params }: { params?: ReactNode }) {
                 inputMode="email"
                 autoComplete="username"
                 autoFocus
-                placeholder="you@company.com"
+                placeholder={t("fields.emailPlaceholder")}
                 className="h-10"
                 aria-invalid={fieldState.invalid}
               />
@@ -97,12 +99,12 @@ export function LoginForm({ params }: { params?: ReactNode }) {
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <div className="flex items-center justify-between">
-                <FieldLabel htmlFor="login-password">Password</FieldLabel>
+                <FieldLabel htmlFor="login-password">{t("fields.password")}</FieldLabel>
                 <Link
                   href="/forgot-password"
                   className="text-xs font-medium text-primary underline-offset-4 hover:underline"
                 >
-                  Forgot password?
+                  {t("login.forgot")}
                 </Link>
               </div>
               <PasswordInput
@@ -120,7 +122,7 @@ export function LoginForm({ params }: { params?: ReactNode }) {
 
       <Button type="submit" size="lg" className="h-10 w-full" disabled={submitting}>
         {submitting ? <Loader2 className="animate-spin" aria-hidden /> : null}
-        {submitting ? "Signing in…" : "Sign in"}
+        {submitting ? t("login.submitting") : t("login.submit")}
       </Button>
     </form>
   );

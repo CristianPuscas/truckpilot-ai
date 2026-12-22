@@ -3,6 +3,9 @@ import "server-only";
 import { redirect, forbidden } from "next/navigation";
 import { cache } from "react";
 
+import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
+// Circular at module level only (i18n/server reads getCurrentStaff); both are used at call time.
+import { getT } from "@/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { fail, type ActionError } from "@/lib/utils/action-result";
 
@@ -51,7 +54,7 @@ const loadSessionState = cache(async (): Promise<SessionState> => {
 
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("id, email, full_name, role, is_active")
+    .select("id, email, full_name, role, is_active, locale")
     .eq("id", userId)
     .maybeSingle();
 
@@ -66,6 +69,7 @@ const loadSessionState = cache(async (): Promise<SessionState> => {
       email: String(profile.email),
       fullName: String(profile.full_name),
       role: profile.role,
+      locale: isLocale(profile.locale) ? profile.locale : DEFAULT_LOCALE,
     },
     mustChangePassword,
   };
@@ -120,15 +124,18 @@ export async function authorizeAction(
 ): Promise<{ ok: true; staff: StaffSession } | { ok: false; error: ActionError }> {
   const state = await loadSessionState();
   if (state.status !== "active") {
-    return fail("FORBIDDEN", "Your session has expired or your account is inactive. Sign in again.");
+    const t = await getT("errors");
+    return fail("FORBIDDEN", t("action.sessionExpired"));
   }
   if (state.mustChangePassword) {
-    return fail("FORBIDDEN", "Choose a new password before continuing.");
+    const t = await getT("errors", state.staff.locale);
+    return fail("FORBIDDEN", t("action.changePasswordFirst"));
   }
   const roles: readonly AppRole[] | undefined =
     typeof access === "string" ? PERMISSIONS[access] : access;
   if (roles && !roles.includes(state.staff.role)) {
-    return fail("FORBIDDEN", "You don't have permission to perform this action.");
+    const t = await getT("errors", state.staff.locale);
+    return fail("FORBIDDEN", t("action.forbidden"));
   }
   return { ok: true, staff: state.staff };
 }

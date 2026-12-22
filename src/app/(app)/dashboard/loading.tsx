@@ -9,7 +9,7 @@ import {
 
 export default function DashboardLoading() {
   return (
-    <div aria-busy aria-label="Loading dashboard">
+    <div aria-busy>
       <PageHeaderSkeleton />
       <div className="flex flex-col gap-4">
         <StatGridSkeleton />

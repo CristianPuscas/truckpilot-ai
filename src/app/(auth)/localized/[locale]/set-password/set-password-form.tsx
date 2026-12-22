@@ -11,11 +11,13 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/i18n/client";
 import { setPasswordSchema, type SetPasswordInput } from "@/lib/validation/auth";
 import { applyServerFieldErrors } from "@/lib/validation/form-errors";
 import { setPassword, setPasswordFormAction } from "@/server/actions/auth";
 
 export function SetPasswordForm({ email }: { email: string | null }) {
+  const t = useT("auth");
   const [formError, setFormError] = useState<string | null>(null);
   // No-JS fallback (see setPasswordFormAction): only used if the page never hydrates.
   const [fallbackResult, fallbackAction] = useActionState(setPasswordFormAction, null);
@@ -49,7 +51,7 @@ export function SetPasswordForm({ email }: { email: string | null }) {
       <FieldGroup>
         {email ? (
           <Field>
-            <FieldLabel htmlFor="set-password-email">Account</FieldLabel>
+            <FieldLabel htmlFor="set-password-email">{t("setPassword.account")}</FieldLabel>
             <Input id="set-password-email" value={email} readOnly autoComplete="username" className="h-10 bg-muted/60" />
           </Field>
         ) : null}
@@ -58,7 +60,7 @@ export function SetPasswordForm({ email }: { email: string | null }) {
           control={form.control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="set-password-new">New password</FieldLabel>
+              <FieldLabel htmlFor="set-password-new">{t("fields.newPassword")}</FieldLabel>
               <PasswordInput
                 {...field}
                 id="set-password-new"
@@ -77,7 +79,7 @@ export function SetPasswordForm({ email }: { email: string | null }) {
           control={form.control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="set-password-confirm">Confirm password</FieldLabel>
+              <FieldLabel htmlFor="set-password-confirm">{t("fields.confirmPassword")}</FieldLabel>
               <PasswordInput
                 {...field}
                 id="set-password-confirm"
@@ -92,7 +94,7 @@ export function SetPasswordForm({ email }: { email: string | null }) {
       </FieldGroup>
       <Button type="submit" size="lg" className="h-10 w-full" disabled={form.formState.isSubmitting}>
         {form.formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : null}
-        Save password and continue
+        {t("setPassword.submit")}
       </Button>
     </form>
   );

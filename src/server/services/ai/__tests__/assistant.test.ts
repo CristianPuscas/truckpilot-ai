@@ -20,7 +20,7 @@ import { SYSTEM_PROMPT } from "../system-prompt";
 import { createFakeDb, type FakeDb } from "../../__tests__/fake-supabase";
 import { DRIVER_ID, fakeDataSource, message, scriptedClient, text, toolUse } from "./fixtures";
 
-const STAFF: StaffSession = { userId: "a0000000-0000-4000-8000-000000000002", email: "d@x.test", fullName: "Dee", role: "dispatcher" };
+const STAFF: StaffSession = { userId: "a0000000-0000-4000-8000-000000000002", email: "d@x.test", fullName: "Dee", role: "dispatcher", locale: "en" };
 
 let db: FakeDb;
 beforeEach(() => {

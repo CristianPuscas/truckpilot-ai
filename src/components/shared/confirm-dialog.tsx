@@ -14,6 +14,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/i18n/client";
 
 type ConfirmDialogProps = {
   /** Element that opens the dialog (rendered with `asChild`). Omit when controlled. */
@@ -43,8 +44,8 @@ export function ConfirmDialog({
   title,
   description,
   children,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   destructive = false,
   onConfirm,
   open: controlledOpen,
@@ -52,6 +53,7 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const [pending, startTransition] = useTransition();
+  const t = useT("common");
   const open = controlledOpen ?? uncontrolledOpen;
 
   function setOpen(next: boolean) {
@@ -86,14 +88,14 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         {children}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>{cancelLabel ?? t("actions.cancel")}</AlertDialogCancel>
           <Button
             variant={destructive ? "destructive" : "default"}
             disabled={pending}
             onClick={handleConfirm}
           >
             {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-            {confirmLabel}
+            {confirmLabel ?? t("actions.confirm")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

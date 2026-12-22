@@ -26,10 +26,25 @@ export function formatDurationClock(
   return `${sign}${h}:${m.toString().padStart(2, "0")}`;
 }
 
-/** `630` → `"10h 30m"`, `600` → `"10h"`, `45` → `"45m"`, `0` → `"0m"`. */
+/** Hour/minute unit labels per language (primary subtag). */
+const DURATION_UNITS: Record<string, { h: string; m: string; space: string }> = {
+  en: { h: "h", m: "m", space: "" },
+  ro: { h: "h", m: "min", space: " " },
+  ru: { h: "ч", m: "мин", space: " " },
+};
+
+function unitsFor(locale: string) {
+  return DURATION_UNITS[locale.split("-")[0] ?? "en"] ?? DURATION_UNITS.en!;
+}
+
+/**
+ * `630` → `"10h 30m"`, `600` → `"10h"`, `45` → `"45m"`, `0` → `"0m"`
+ * (ro `"10 h 30 min"`, ru `"10 ч 30 мин"`).
+ */
 export function formatDuration(
   minutes: number,
   options: { allowNegative?: boolean } = {},
+  locale = "en-US",
 ): string {
   let total = toWholeMinutes(minutes);
   if (total < 0 && !options.allowNegative) total = 0;
@@ -37,16 +52,17 @@ export function formatDuration(
   const abs = Math.abs(total);
   const h = Math.floor(abs / 60);
   const m = abs % 60;
-  if (h === 0) return `${sign}${m}m`;
-  if (m === 0) return `${sign}${h}h`;
-  return `${sign}${h}h ${m}m`;
+  const u = unitsFor(locale);
+  if (h === 0) return `${sign}${m}${u.space}${u.m}`;
+  if (m === 0) return `${sign}${h}${u.space}${u.h}`;
+  return `${sign}${h}${u.space}${u.h} ${m}${u.space}${u.m}`;
 }
 
-/** Hours with one decimal: `12.25` → `"12.3 h"`. */
-export function formatHours(hours: number): string {
+/** Hours with one decimal: `12.25` → `"12.3 h"` (ro `"12,3 h"`, ru `"12,3 ч"`). */
+export function formatHours(hours: number, locale = "en-US"): string {
   if (!Number.isFinite(hours)) throw new RangeError(`Invalid hours: ${hours}`);
-  return `${new Intl.NumberFormat("en-US", {
+  return `${new Intl.NumberFormat(locale, {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
-  }).format(hours)} h`;
+  }).format(hours)} ${unitsFor(locale).h}`;
 }

@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 import { useTableUrl } from "./use-table-url";
@@ -27,6 +28,7 @@ export type FacetedFilterConfig = {
 
 export function DataTableFacetedFilter({ param: paramKey, title, options }: FacetedFilterConfig) {
   const { searchParams, update } = useTableUrl();
+  const t = useT("common");
   const selected = new Set(
     (searchParams.get(paramKey) ?? "").split(",").filter(Boolean),
   );
@@ -51,7 +53,7 @@ export function DataTableFacetedFilter({ param: paramKey, title, options }: Face
               <Separator orientation="vertical" className="mx-1 h-4" />
               {selectedOptions.length > 2 ? (
                 <span className="rounded-sm bg-secondary px-1 text-xs font-normal">
-                  {selectedOptions.length} selected
+                  {t("table.selected", { count: selectedOptions.length })}
                 </span>
               ) : (
                 selectedOptions.map((o) => (
@@ -71,7 +73,7 @@ export function DataTableFacetedFilter({ param: paramKey, title, options }: Face
         <Command>
           <CommandInput placeholder={title} />
           <CommandList>
-            <CommandEmpty>No options.</CommandEmpty>
+            <CommandEmpty>{t("table.noOptions")}</CommandEmpty>
             <CommandGroup>
               {options.map((option) => {
                 const isSelected = selected.has(option.value);
@@ -109,7 +111,7 @@ export function DataTableFacetedFilter({ param: paramKey, title, options }: Face
                     onSelect={() => update({ [paramKey]: null })}
                     className="justify-center text-center"
                   >
-                    Clear
+                    {t("actions.clear")}
                   </CommandItem>
                 </CommandGroup>
               </>

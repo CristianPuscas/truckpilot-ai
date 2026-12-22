@@ -9,10 +9,12 @@ import { Controller, useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/i18n/client";
 import { forgotPasswordSchema, type ForgotPasswordInput } from "@/lib/validation/auth";
 import { requestPasswordReset, requestPasswordResetFormAction } from "@/server/actions/auth";
 
 export function ForgotPasswordForm() {
+  const t = useT("auth");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   // No-JS fallback (see requestPasswordResetFormAction): only used if the page never hydrates.
@@ -40,20 +42,20 @@ export function ForgotPasswordForm() {
             <MailCheck className="size-[18px]" aria-hidden />
           </span>
           <div className="space-y-1 text-sm" role="status">
-            <p className="font-medium text-foreground">Check your inbox</p>
+            <p className="font-medium text-foreground">{t("forgot.sentTitle")}</p>
             <p className="text-muted-foreground">
-              If an account exists for <span className="font-medium text-foreground">{sentEmail}</span>, a
-              reset link is on its way. The link expires after a short time.
+              {t.rich("forgot.sentBody", {
+                email: sentEmail,
+                b: (chunks) => <span className="font-medium text-foreground">{chunks}</span>,
+              })}
             </p>
           </div>
         </div>
-        <p className="text-sm text-muted-foreground">
-          No email? Check spam, or ask your administrator to reset your access.
-        </p>
+        <p className="text-sm text-muted-foreground">{t("forgot.noEmail")}</p>
         <Button asChild variant="outline" className="h-10 w-full">
           <Link href="/login">
             <ArrowLeft aria-hidden />
-            Back to sign in
+            {t("backToSignIn")}
           </Link>
         </Button>
       </div>
@@ -70,7 +72,7 @@ export function ForgotPasswordForm() {
           control={form.control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="forgot-email">Email</FieldLabel>
+              <FieldLabel htmlFor="forgot-email">{t("fields.email")}</FieldLabel>
               <Input
                 {...field}
                 id="forgot-email"
@@ -78,7 +80,7 @@ export function ForgotPasswordForm() {
                 inputMode="email"
                 autoComplete="email"
                 autoFocus
-                placeholder="you@company.com"
+                placeholder={t("fields.emailPlaceholder")}
                 className="h-10"
                 aria-invalid={fieldState.invalid}
               />
@@ -95,12 +97,12 @@ export function ForgotPasswordForm() {
       <div className="space-y-3">
         <Button type="submit" size="lg" className="h-10 w-full" disabled={form.formState.isSubmitting}>
           {form.formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : null}
-          Send reset link
+          {t("forgot.submit")}
         </Button>
         <Button asChild variant="ghost" className="h-10 w-full text-muted-foreground">
           <Link href="/login">
             <ArrowLeft aria-hidden />
-            Back to sign in
+            {t("backToSignIn")}
           </Link>
         </Button>
       </div>

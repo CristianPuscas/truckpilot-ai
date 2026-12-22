@@ -13,45 +13,46 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 
-import { matchNavItem, NAV_GROUPS } from "./nav-config";
+import { useT } from "@/i18n/client";
+import type { Translator } from "@/i18n/translator";
 
-/** Readable labels for known sub-segments; unknown ones are humanized. */
-const SEGMENT_LABELS: Record<string, string> = {
-  profile: "Profile",
-  users: "Users",
-  company: "Company",
-  new: "New",
-  edit: "Edit",
-};
+import { matchNavItem, NAV_GROUPS } from "./nav-config";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function labelFor(segment: string): string {
-  if (SEGMENT_LABELS[segment]) return SEGMENT_LABELS[segment];
-  if (UUID_RE.test(segment)) return "Details";
-  const text = decodeURIComponent(segment).replace(/[-_]/g, " ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
+/** Known sub-segments come from nav `segments.<segment>`; UUIDs read "Details"; others are humanized. */
+function labelFor(segment: string, t: Translator<"nav">): string {
+  if (UUID_RE.test(segment)) return t("segments.details");
+  let decoded = segment;
+  try {
+    decoded = decodeURIComponent(segment);
+  } catch {
+    // keep the raw segment
+  }
+  const text = decoded.replace(/[-_]/g, " ");
+  return t.dynamic(`segments.${segment}`, undefined, text.charAt(0).toUpperCase() + text.slice(1));
 }
 
 export function Breadcrumbs() {
   const pathname = usePathname();
+  const t = useT("nav");
   const item = matchNavItem(pathname);
   const group = item ? NAV_GROUPS.find((g) => g.items.includes(item)) : undefined;
 
   const crumbs: Array<{ label: string; href: string }> = [];
   if (item) {
-    crumbs.push({ label: item.title, href: item.href });
+    crumbs.push({ label: t.dynamic(`items.${item.key}.title`, undefined, item.title), href: item.href });
     const rest = pathname.slice(item.href.length).split("/").filter(Boolean);
     let href = item.href;
     for (const seg of rest) {
       href += `/${seg}`;
-      crumbs.push({ label: labelFor(seg), href });
+      crumbs.push({ label: labelFor(seg, t), href });
     }
   } else {
     let href = "";
     for (const seg of pathname.split("/").filter(Boolean)) {
       href += `/${seg}`;
-      crumbs.push({ label: labelFor(seg), href });
+      crumbs.push({ label: labelFor(seg, t), href });
     }
   }
 
@@ -60,10 +61,10 @@ export function Breadcrumbs() {
       <BreadcrumbList className="flex-nowrap text-[13px]">
         {group ? (
           <>
-            <BreadcrumbItem className="hidden text-muted-foreground md:inline-flex">
-              {group.label}
+            <BreadcrumbItem className="hidden text-muted-foreground lg:inline-flex">
+              {t.dynamic(`groups.${group.key}`, undefined, group.label)}
             </BreadcrumbItem>
-            <BreadcrumbSeparator className="hidden md:block" />
+            <BreadcrumbSeparator className="hidden lg:block" />
           </>
         ) : null}
         {crumbs.map((c, i) => {
@@ -72,10 +73,14 @@ export function Breadcrumbs() {
             <Fragment key={c.href}>
               <BreadcrumbItem className="min-w-0">
                 {last ? (
-                  <BreadcrumbPage className="truncate font-medium">{c.label}</BreadcrumbPage>
+                  <BreadcrumbPage className="truncate font-medium" title={c.label}>
+                    {c.label}
+                  </BreadcrumbPage>
                 ) : (
                   <BreadcrumbLink asChild>
-                    <Link href={c.href}>{c.label}</Link>
+                    <Link href={c.href} className="truncate" title={c.label}>
+                      {c.label}
+                    </Link>
                   </BreadcrumbLink>
                 )}
               </BreadcrumbItem>

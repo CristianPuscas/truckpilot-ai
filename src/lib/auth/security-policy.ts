@@ -40,6 +40,7 @@ export function clientIpFromHeaders(headers: { get(name: string): string | null 
   return ip.slice(0, 100);
 }
 
+/** English text of the throttled sign-in answer (the action translates it: auth `errors.throttled`). */
 export const LOGIN_THROTTLED_MESSAGE = "Too many sign-in attempts. Wait a few minutes and try again.";
 
 // ---------------------------------------------------------------------------

@@ -18,6 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 import { EmptyState } from "../empty-state";
@@ -78,6 +79,7 @@ export function DataTable<T>({
   className,
 }: DataTableProps<T>) {
   const router = useRouter();
+  const t = useT("common");
   const { update, isPending } = useTableUrl();
 
   function toggleSort(id: string) {
@@ -141,7 +143,7 @@ export function DataTable<T>({
                     </TableHead>
                   );
                 })}
-                {rowActions ? <TableHead className="w-10" aria-label="Actions" /> : null}
+                {rowActions ? <TableHead className="w-10" aria-label={t("table.actions")} /> : null}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -151,16 +153,16 @@ export function DataTable<T>({
                     {isFiltered ? (
                       <EmptyState
                         icon={SearchX}
-                        title="No results match your filters"
-                        description="Try a different search term or clear the filters."
+                        title={t("table.noResultsTitle")}
+                        description={t("table.noResultsDescription")}
                         action={
                           <Button variant="outline" size="sm" onClick={() => router.replace(clearFiltersHref)}>
-                            Clear filters
+                            {t("table.clearFilters")}
                           </Button>
                         }
                       />
                     ) : (
-                      (emptyState ?? <EmptyState title="Nothing here yet" />)
+                      (emptyState ?? <EmptyState title={t("table.emptyTitle")} />)
                     )}
                   </TableCell>
                 </TableRow>
@@ -198,7 +200,7 @@ export function DataTable<T>({
                         <TableCell className="py-1.5 text-right">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon-sm" aria-label="Row actions">
+                              <Button variant="ghost" size="icon-sm" aria-label={t("table.rowActions")}>
                                 <MoreHorizontal />
                               </Button>
                             </DropdownMenuTrigger>

@@ -44,6 +44,8 @@ type StatCardProps = {
   info?: string;
   /** Filtered list this number drills into. */
   href?: string;
+  /** BCP 47 locale for the number (pass `format.intlLocale`); default en-US. */
+  intlLocale?: string;
   className?: string;
 };
 
@@ -55,20 +57,21 @@ export function StatCard({
   hint,
   info,
   href,
+  intlLocale = "en-US",
   className,
 }: StatCardProps) {
   const display =
     value === null
       ? "—"
       : typeof value === "number"
-        ? new Intl.NumberFormat("en-US").format(value)
+        ? new Intl.NumberFormat(intlLocale).format(value)
         : value;
 
   const body = (
     <>
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1">
-          <span className="truncate text-[13px] font-medium text-muted-foreground">
+          <span className="truncate text-[13px] font-medium text-muted-foreground" title={label}>
             {label}
           </span>
           {info ? (
@@ -96,7 +99,9 @@ export function StatCard({
         </span>
       </div>
       <div className="mt-2 flex min-h-4 items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span className="truncate">{hint}</span>
+        <span className="truncate" title={typeof hint === "string" ? hint : undefined}>
+          {hint}
+        </span>
         {href ? (
           <ArrowUpRight
             className="size-3.5 shrink-0 opacity-0 transition-opacity group-hover/stat:opacity-100 group-focus-visible/stat:opacity-100"

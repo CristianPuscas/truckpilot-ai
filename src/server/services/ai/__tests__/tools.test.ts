@@ -10,7 +10,7 @@ import type { StaffSession } from "@/lib/auth/types";
 import { executeTool, TOOL_DEFINITIONS, TOOL_NAMES, TOOL_REGISTRY, type ToolContext } from "../tools";
 import { DRIVER_ID, driverHos, fakeDataSource } from "./fixtures";
 
-const ADMIN: StaffSession = { userId: "a0000000-0000-4000-8000-000000000001", email: "a@x.test", fullName: "Ada", role: "admin" };
+const ADMIN: StaffSession = { userId: "a0000000-0000-4000-8000-000000000001", email: "a@x.test", fullName: "Ada", role: "admin", locale: "en" };
 const SAFETY: StaffSession = { ...ADMIN, role: "safety" };
 const ctx = (over: Partial<ToolContext> = {}): ToolContext => ({ staff: ADMIN, data: fakeDataSource(), ...over });
 

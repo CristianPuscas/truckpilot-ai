@@ -1,15 +1,27 @@
 import { z } from "zod";
 
+import { msgToken, type MessageKey, type MessageValues } from "@/i18n/translator";
+
+/**
+ * Validation messages are i18n tokens (docs/I18N.md §"Validation messages"):
+ * <FieldError> and `t.message()` translate them in the user's language.
+ */
+type ValidationKey = MessageKey<"errors"> extends infer U ? (U extends `validation.${infer K}` ? K : never) : never;
+
+export function v(key: ValidationKey, values?: MessageValues): string {
+  return msgToken("errors", `validation.${key}` as MessageKey<"errors">, values);
+}
+
 /** Shared, isomorphic zod building blocks. */
 
 export const uuidSchema = z.uuid({ error: "Invalid id" });
 
 export const emailSchema = z
-  .string({ error: "Email is required" })
+  .string({ error: v("emailRequired") })
   .trim()
-  .min(1, "Email is required")
-  .max(254, "Email is too long")
-  .pipe(z.email({ error: "Enter a valid email address" }))
+  .min(1, v("emailRequired"))
+  .max(254, v("emailTooLong"))
+  .pipe(z.email({ error: v("emailInvalid") }))
   .transform((v) => v.toLowerCase());
 
 /** Mirrors the DB check on profiles.phone / drivers.phone. */
@@ -19,31 +31,31 @@ export const PHONE_REGEX = /^\+?[0-9 ()\-.]{7,20}$/;
 export const optionalPhoneSchema = z
   .string()
   .trim()
-  .max(20, "Phone number is too long")
-  .refine((v) => v === "" || PHONE_REGEX.test(v), "Enter a valid phone number, e.g. +1 555-0100")
+  .max(20, v("phoneTooLong"))
+  .refine((value) => value === "" || PHONE_REGEX.test(value), v("phoneInvalid"))
   .transform((v) => (v === "" ? null : v));
 
-/** Optional free text: "" → null. */
-export function optionalText(max: number, label = "Value") {
+/** Optional free text: "" → null. (`_label` is kept for call-site compatibility; the message is generic.) */
+export function optionalText(max: number, _label = "Value") {
   return z
     .string()
     .trim()
-    .max(max, `${label} must be at most ${max} characters`)
+    .max(max, v("maxLength", { max }))
     .transform((v) => (v === "" ? null : v));
 }
 
 export const fullNameSchema = z
-  .string({ error: "Name is required" })
+  .string({ error: v("nameRequired") })
   .trim()
-  .min(1, "Name is required")
-  .max(120, "Name must be at most 120 characters");
+  .min(1, v("nameRequired"))
+  .max(120, v("maxLength", { max: 120 }));
 
 /** US state / Canadian province code, mirrors DB check `~ '^[A-Z]{2}$'`. */
 export const stateCodeSchema = z
   .string()
   .trim()
   .transform((v) => v.toUpperCase())
-  .pipe(z.string().regex(/^[A-Z]{2}$/, "Use a 2-letter state code"));
+  .pipe(z.string().regex(/^[A-Z]{2}$/, v("stateCode")));
 
 let cachedTimeZones: ReadonlySet<string> | null = null;
 
@@ -69,10 +81,10 @@ export function isValidTimeZone(tz: string): boolean {
 }
 
 export const timeZoneSchema = z
-  .string({ error: "Timezone is required" })
+  .string({ error: v("timezoneRequired") })
   .trim()
-  .min(1, "Timezone is required")
-  .refine(isValidTimeZone, "Choose a valid IANA timezone, e.g. America/Chicago");
+  .min(1, v("timezoneRequired"))
+  .refine(isValidTimeZone, v("timezoneInvalid"));
 
 /** Pagination + search params from the URL (strings in, numbers out; bad values fall back). */
 export const PAGE_SIZE_DEFAULT = 25;

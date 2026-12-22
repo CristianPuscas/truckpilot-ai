@@ -13,6 +13,7 @@ import {
 
 import { withScope } from "@/components/dashboard/scope-href";
 import { StatCard } from "@/components/shared/stat-card";
+import { getFormatter, getT } from "@/i18n/server";
 
 export type DashboardStatsView = {
   total_drivers: number;
@@ -37,109 +38,117 @@ export type DashboardStatsView = {
  * The ten headline numbers (SPEC §5), all straight from `get_dashboard_stats`.
  * Each card drills into the filtered list it summarises.
  */
-export function DashboardStats({
+export async function DashboardStats({
   stats,
   scope,
 }: {
   stats: DashboardStatsView;
   scope: "all" | "mine";
 }) {
+  const [t, format] = await Promise.all([getT("dashboard"), getFormatter()]);
   const s = (href: string) => withScope(href, scope);
   const inactive = stats.total_drivers - stats.active_drivers;
   const onDutySplit =
     stats.drivers_driving !== undefined && stats.drivers_on_duty_not_driving !== undefined
-      ? `${stats.drivers_driving} driving · ${stats.drivers_on_duty_not_driving} not driving`
-      : "Driving or on duty";
+      ? t("stats.onDutySplit", { driving: stats.drivers_driving, notDriving: stats.drivers_on_duty_not_driving })
+      : t("stats.onDutyHint");
+  const n = format.intlLocale;
 
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
       <StatCard
-        label="Total drivers"
+        label={t("stats.totalDrivers")}
         value={stats.total_drivers}
+        intlLocale={n}
         icon={Users}
         tone="slate"
-        hint={inactive > 0 ? `${inactive} on leave or inactive` : "Excludes terminated"}
+        hint={inactive > 0 ? t("stats.inactiveHint", { count: inactive }) : t("stats.excludesTerminated")}
         href={s("/drivers")}
       />
       <StatCard
-        label="Active drivers"
+        label={t("stats.activeDrivers")}
         value={stats.active_drivers}
+        intlLocale={n}
         icon={UserCheck}
         tone="blue"
-        hint="Employment status active"
+        hint={t("stats.activeHint")}
         href={s("/drivers?status=active")}
       />
       <StatCard
-        label="Available"
+        label={t("stats.available")}
         value={stats.available_drivers}
+        intlLocale={n}
         icon={CheckCircle2}
         tone="green"
-        hint="Active, not driving, no load"
+        hint={t("stats.availableHint")}
         href={s("/drivers?availability=available")}
       />
       <StatCard
-        label="On duty"
+        label={t("stats.onDuty")}
         value={stats.drivers_on_duty}
+        intlLocale={n}
         icon={Activity}
         tone="amber"
         hint={onDutySplit}
         href={s("/drivers?activity=driving,on_duty&status=active")}
       />
       <StatCard
-        label="Sleeper berth"
+        label={t("stats.sleeper")}
         value={stats.drivers_sleeper}
+        intlLocale={n}
         icon={BedDouble}
         tone="indigo"
-        hint="Latest status: sleeper"
+        hint={t("stats.sleeperHint")}
         href={s("/drivers?activity=sleeper&status=active")}
       />
       <StatCard
-        label="On break"
+        label={t("stats.onBreak")}
         value={stats.drivers_on_break}
+        intlLocale={n}
         icon={Coffee}
         tone="sky"
-        hint="Off duty mid-shift, < 10 h"
+        hint={t("stats.onBreakHint")}
         href={s("/drivers?activity=on_break&status=active")}
       />
       <StatCard
-        label="HOS warnings"
+        label={t("stats.hosWarnings")}
         value={stats.hos_engine_active ? stats.hos_warnings : null}
+        intlLocale={n}
         icon={Timer}
         tone={stats.hos_engine_active && (stats.hos_warnings ?? 0) > 0 ? "orange" : "slate"}
-        hint={stats.hos_engine_active ? "Warning, out of hours or violation" : "No HOS data yet"}
-        info={
-          stats.hos_engine_active
-            ? "Active drivers whose current HOS engine snapshot (≤ 30 min old) is at warning, out of hours or violation. An operational aid, not a legal compliance determination."
-            : "No driver has duty-status events in the last 9 days, so no HOS snapshot exists yet. Nothing is estimated."
-        }
+        hint={stats.hos_engine_active ? t("stats.hosWarningsHint") : t("stats.noHosData")}
+        info={stats.hos_engine_active ? t("stats.hosWarningsInfo") : t("stats.noHosDataInfo")}
         href={stats.hos_engine_active ? s("/hos?alert=warning") : undefined}
       />
       <StatCard
-        label="Active loads"
+        label={t("stats.activeLoads")}
         value={stats.active_loads}
+        intlLocale={n}
         icon={Truck}
         tone="violet"
-        hint="Assigned through in transit"
+        hint={t("stats.activeLoadsHint")}
         href={s("/loads?status=assigned,dispatched,picked_up,in_transit")}
       />
       <StatCard
-        label="Pending deliveries"
+        label={t("stats.pendingDeliveries")}
         value={stats.pending_deliveries}
+        intlLocale={n}
         icon={Gauge}
         tone={stats.overdue_deliveries ? "red" : "sky"}
         hint={
           stats.overdue_deliveries
-            ? `${stats.overdue_deliveries} past delivery time`
-            : "Picked up or in transit"
+            ? t("stats.overdueHint", { count: stats.overdue_deliveries })
+            : t("stats.pendingHint")
         }
         href={s("/loads?status=picked_up,in_transit")}
       />
       <StatCard
-        label="Completed loads"
+        label={t("stats.completedLoads")}
         value={stats.completed_loads_30d}
+        intlLocale={n}
         icon={PackageCheck}
         tone="green"
-        hint="Delivered in the last 30 days"
+        hint={t("stats.completedHint")}
         href={s(`/loads?status=delivered&delivered_from=${stats.completed_since}`)}
       />
     </div>

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { forbidden } from "next/navigation";
 
+// Static on purpose (prerendered with its 403): the title stays English, the page
+// content (forbidden.tsx) is translated.
 export const metadata: Metadata = { title: "Access denied" };
 
 /**

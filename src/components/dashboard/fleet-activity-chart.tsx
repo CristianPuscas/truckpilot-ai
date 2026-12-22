@@ -26,7 +26,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatCalendarDate } from "@/domain/format";
+import { useFormatter, useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 export type FleetActivityPoint = {
@@ -39,16 +39,7 @@ export type FleetActivityPoint = {
 };
 
 // Validated (dataviz validator, light surface): all checks pass.
-const loadsConfig = {
-  loads_delivered: { label: "Delivered", color: "#2563eb" },
-  loads_picked_up: { label: "Picked up", color: "#0d9488" },
-} satisfies ChartConfig;
-
-const hoursConfig = {
-  driving_hours: { label: "Driving hours", color: "#7c3aed" },
-} satisfies ChartConfig;
-
-const nf = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+const COLORS = { delivered: "#2563eb", pickedUp: "#0d9488", driving: "#7c3aed" } as const;
 
 function Segmented<T extends string>({
   value,
@@ -110,15 +101,26 @@ function Legend({ items }: { items: Array<{ label: string; color: string; kind: 
 export function FleetActivityChart({ data }: { data: FleetActivityPoint[] }) {
   const [range, setRange] = useState<"7" | "14">("14");
   const [view, setView] = useState<"chart" | "table">("chart");
+  const t = useT("dashboard");
+  const format = useFormatter();
+  const nf = (value: number) => format.decimal(value, 1);
+
+  const loadsConfig = {
+    loads_delivered: { label: t("fleetActivity.delivered"), color: COLORS.delivered },
+    loads_picked_up: { label: t("fleetActivity.pickedUp"), color: COLORS.pickedUp },
+  } satisfies ChartConfig;
+  const hoursConfig = {
+    driving_hours: { label: t("fleetActivity.drivingHours"), color: COLORS.driving },
+  } satisfies ChartConfig;
 
   const rows = useMemo(
     () =>
       data.slice(range === "7" ? -7 : -14).map((d) => ({
         ...d,
-        label: formatCalendarDate(d.day, "short"),
-        fullLabel: formatCalendarDate(d.day, "weekday"),
+        label: format.calendarDate(d.day, "short"),
+        fullLabel: format.calendarDate(d.day, "weekday"),
       })),
-    [data, range],
+    [data, range, format],
   );
 
   const totals = rows.reduce(
@@ -139,38 +141,46 @@ export function FleetActivityChart({ data }: { data: FleetActivityPoint[] }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <dl className="flex gap-6">
           {[
-            { label: "Delivered", value: totals.delivered, color: loadsConfig.loads_delivered.color },
-            { label: "Picked up", value: totals.pickedUp, color: loadsConfig.loads_picked_up.color },
-            { label: "Driving hours", value: totals.driving, color: hoursConfig.driving_hours.color },
-          ].map((t) => (
-            <div key={t.label} className="min-w-0">
-              <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span aria-hidden className="h-0.5 w-3 rounded-full" style={{ background: t.color }} />
-                {t.label}
+            { label: loadsConfig.loads_delivered.label, value: totals.delivered, color: COLORS.delivered },
+            { label: loadsConfig.loads_picked_up.label, value: totals.pickedUp, color: COLORS.pickedUp },
+            { label: hoursConfig.driving_hours.label, value: totals.driving, color: COLORS.driving },
+          ].map((item) => (
+            <div key={item.label} className="min-w-0">
+              <dt className="flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
+                <span aria-hidden className="h-0.5 w-3 rounded-full" style={{ background: item.color }} />
+                {item.label}
               </dt>
               <dd className="mt-1 text-xl font-semibold tracking-tight tabular-nums">
-                {nf.format(t.value)}
+                {nf(item.value)}
               </dd>
             </div>
           ))}
         </dl>
         <div className="flex items-center gap-2">
           <Segmented
-            label="Range"
+            label={t("fleetActivity.range")}
             value={range}
             onChange={setRange}
             options={[
-              { value: "7", label: "7 days" },
-              { value: "14", label: "14 days" },
+              { value: "7", label: t("fleetActivity.days", { count: 7 }) },
+              { value: "14", label: t("fleetActivity.days", { count: 14 }) },
             ]}
           />
           <Segmented
-            label="View"
+            label={t("fleetActivity.view")}
             value={view}
             onChange={setView}
             options={[
-              { value: "chart", label: <BarChart3 className="size-3.5" />, title: "Chart view" },
-              { value: "table", label: <Table2 className="size-3.5" />, title: "Table view" },
+              {
+                value: "chart",
+                label: <BarChart3 className="size-3.5" aria-label={t("fleetActivity.chartView")} />,
+                title: t("fleetActivity.chartView"),
+              },
+              {
+                value: "table",
+                label: <Table2 className="size-3.5" aria-label={t("fleetActivity.tableView")} />,
+                title: t("fleetActivity.tableView"),
+              },
             ]}
           />
         </div>
@@ -181,12 +191,12 @@ export function FleetActivityChart({ data }: { data: FleetActivityPoint[] }) {
           <Table>
             <TableHeader className="sticky top-0 bg-muted">
               <TableRow>
-                <TableHead className="h-8 text-xs">Day</TableHead>
-                <TableHead className="h-8 text-right text-xs">Picked up</TableHead>
-                <TableHead className="h-8 text-right text-xs">Delivered</TableHead>
-                <TableHead className="h-8 text-right text-xs">Created</TableHead>
-                <TableHead className="h-8 text-right text-xs">Driving h</TableHead>
-                <TableHead className="h-8 text-right text-xs">On duty h</TableHead>
+                <TableHead className="h-8 text-xs">{t("fleetActivity.table.day")}</TableHead>
+                <TableHead className="h-8 text-right text-xs">{t("fleetActivity.pickedUp")}</TableHead>
+                <TableHead className="h-8 text-right text-xs">{t("fleetActivity.delivered")}</TableHead>
+                <TableHead className="h-8 text-right text-xs">{t("fleetActivity.table.created")}</TableHead>
+                <TableHead className="h-8 text-right text-xs">{t("fleetActivity.table.drivingH")}</TableHead>
+                <TableHead className="h-8 text-right text-xs">{t("fleetActivity.table.onDutyH")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -196,8 +206,8 @@ export function FleetActivityChart({ data }: { data: FleetActivityPoint[] }) {
                   <TableCell className="py-1.5 text-right text-xs tabular-nums">{r.loads_picked_up}</TableCell>
                   <TableCell className="py-1.5 text-right text-xs tabular-nums">{r.loads_delivered}</TableCell>
                   <TableCell className="py-1.5 text-right text-xs tabular-nums">{r.loads_created}</TableCell>
-                  <TableCell className="py-1.5 text-right text-xs tabular-nums">{nf.format(r.driving_hours)}</TableCell>
-                  <TableCell className="py-1.5 text-right text-xs tabular-nums">{nf.format(r.on_duty_hours)}</TableCell>
+                  <TableCell className="py-1.5 text-right text-xs tabular-nums">{nf(r.driving_hours)}</TableCell>
+                  <TableCell className="py-1.5 text-right text-xs tabular-nums">{nf(r.on_duty_hours)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -206,11 +216,11 @@ export function FleetActivityChart({ data }: { data: FleetActivityPoint[] }) {
       ) : (
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-foreground">Loads per day</span>
+            <span className="text-xs font-medium text-foreground">{t("fleetActivity.loadsPerDay")}</span>
             <Legend
               items={[
-                { label: "Delivered", color: loadsConfig.loads_delivered.color, kind: "bar" },
-                { label: "Picked up", color: loadsConfig.loads_picked_up.color, kind: "bar" },
+                { label: loadsConfig.loads_delivered.label, color: COLORS.delivered, kind: "bar" },
+                { label: loadsConfig.loads_picked_up.label, color: COLORS.pickedUp, kind: "bar" },
               ]}
             />
           </div>
@@ -228,8 +238,8 @@ export function FleetActivityChart({ data }: { data: FleetActivityPoint[] }) {
             </BarChart>
           </ChartContainer>
           <div className="mt-2 flex items-center justify-between">
-            <span className="text-xs font-medium text-foreground">Fleet driving hours</span>
-            <Legend items={[{ label: "Driving hours", color: hoursConfig.driving_hours.color, kind: "line" }]} />
+            <span className="text-xs font-medium text-foreground">{t("fleetActivity.fleetDrivingHours")}</span>
+            <Legend items={[{ label: hoursConfig.driving_hours.label, color: COLORS.driving, kind: "line" }]} />
           </div>
           <ChartContainer config={hoursConfig} className="aspect-auto h-[120px] w-full">
             <AreaChart data={rows} syncId="fleet-activity" margin={{ top: 6, right: 4, left: 0, bottom: 0 }}>

@@ -12,6 +12,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { useT } from "@/i18n/client";
 import type { AppRole } from "@/lib/auth/roles";
 
 import { isNavItemActive, navForRole } from "./nav-config";
@@ -20,24 +21,26 @@ import { isNavItemActive, navForRole } from "./nav-config";
 export function SidebarNav({ role }: { role: AppRole }) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
+  const t = useT("nav");
 
   return (
     <>
       {navForRole(role).map((group) => (
-        <SidebarGroup key={group.label} className="py-1.5">
+        <SidebarGroup key={group.key} className="py-1.5">
           <SidebarGroupLabel className="h-7 text-[10.5px] font-semibold tracking-[0.12em] text-sidebar-muted uppercase">
-            {group.label}
+            <span className="truncate">{t.dynamic(`groups.${group.key}`, undefined, group.label)}</span>
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
               {group.items.map((item) => {
                 const active = isNavItemActive(pathname, item);
+                const title = t.dynamic(`items.${item.key}.title`, undefined, item.title);
                 return (
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton
                       asChild
                       isActive={active}
-                      tooltip={item.title}
+                      tooltip={title}
                       className="relative h-9 font-medium text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent/70 data-active:bg-sidebar-accent data-active:text-white data-active:[&>svg]:text-blue-400"
                     >
                       <Link
@@ -53,7 +56,9 @@ export function SidebarNav({ role }: { role: AppRole }) {
                           />
                         ) : null}
                         <item.icon aria-hidden />
-                        <span>{item.title}</span>
+                        <span className="truncate" title={title}>
+                          {title}
+                        </span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

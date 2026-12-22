@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { formatRelative } from "@/domain/format";
+import { useFormatter, useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 import type { ActionResult } from "@/lib/utils/action-result";
 import { TONE_CLASSES, getStatusStyle } from "@/lib/utils/status-styles";
@@ -43,6 +43,8 @@ export function NotificationsBell({
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [now, setNow] = useState(0); // set when the popover opens
+  const t = useT("common");
+  const format = useFormatter();
 
   // Poll for new notifications while the tab is visible (§6.4: every 60 s).
   useEffect(() => {
@@ -85,7 +87,7 @@ export function NotificationsBell({
           size="icon"
           className="relative text-muted-foreground hover:text-foreground"
           aria-label={
-            unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"
+            unreadCount ? t("notifications.labelUnread", { count: unreadCount }) : t("notifications.title")
           }
         >
           <Bell className="size-[18px]" />
@@ -99,9 +101,9 @@ export function NotificationsBell({
       <PopoverContent align="end" sideOffset={8} className="w-[360px] gap-0 p-0">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <div>
-            <p className="text-sm font-semibold">Notifications</p>
+            <p className="text-sm font-semibold">{t("notifications.title")}</p>
             <p className="text-xs text-muted-foreground">
-              {unreadCount ? `${unreadCount} unread` : "You're all caught up"}
+              {unreadCount ? t("notifications.unread", { count: unreadCount }) : t("notifications.allCaughtUp")}
             </p>
           </div>
           <Button
@@ -111,16 +113,14 @@ export function NotificationsBell({
             disabled={pending || unreadCount === 0}
           >
             {pending ? <Loader2 className="animate-spin" /> : <CheckCheck />}
-            Mark all read
+            {t("notifications.markAllRead")}
           </Button>
         </div>
         {items.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
             <BellOff className="size-5 text-muted-foreground" aria-hidden />
-            <p className="text-sm font-medium">No notifications</p>
-            <p className="text-xs text-muted-foreground">
-              Alerts about HOS, documents, corrections and loads appear here.
-            </p>
+            <p className="text-sm font-medium">{t("notifications.emptyTitle")}</p>
+            <p className="text-xs text-muted-foreground">{t("notifications.emptyDescription")}</p>
           </div>
         ) : (
           <ScrollArea className="max-h-[420px]">
@@ -151,7 +151,7 @@ export function NotificationsBell({
                         </p>
                       ) : null}
                       <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">
-                        {formatRelative(item.createdAt, now)}
+                        {format.relative(item.createdAt, now)}
                       </p>
                     </div>
                   </div>
@@ -188,7 +188,7 @@ export function NotificationsBell({
 
 export function NotificationsBellSkeleton() {
   return (
-    <Button variant="ghost" size="icon" disabled aria-label="Notifications" className="text-muted-foreground">
+    <Button variant="ghost" size="icon" disabled aria-hidden className="text-muted-foreground">
       <Bell className="size-[18px]" />
     </Button>
   );

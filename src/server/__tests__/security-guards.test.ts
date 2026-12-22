@@ -33,6 +33,9 @@ const PUBLIC_ACTIONS: Record<string, string> = {
   "auth.ts#setPassword": "invite/recovery link session (verified with getClaims, may have no profile yet)",
   "auth.ts#setPasswordFormAction": "no-JS entry point of setPassword",
   "auth.ts#signOut": "always allowed; only acts on the caller's own session",
+  "locale.ts#setLocale":
+    "UI language: sets the caller's own cookie; when signed in, updates only the caller's own profiles.locale (RLS + guard_profile_update)",
+  "locale.ts#setLocaleFormAction": "no-JS entry point of setLocale (sign-in pages' language picker)",
 };
 
 /** Route handlers that are intentionally public (path relative to src/app). */

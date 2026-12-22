@@ -4,6 +4,7 @@ import { useEffect } from "react";
 
 import { PageHeader } from "@/components/shared/page-header";
 import { ErrorState } from "@/components/shared/error-state";
+import { useT } from "@/i18n/client";
 
 export default function DashboardError({
   error,
@@ -12,6 +13,7 @@ export default function DashboardError({
   error: unknown;
   retry: () => void;
 }) {
+  const t = useT("dashboard");
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -23,11 +25,11 @@ export default function DashboardError({
 
   return (
     <>
-      <PageHeader title="Dashboard" />
+      <PageHeader title={t("title")} />
       <ErrorState
         variant="card"
-        title="The dashboard couldn't load"
-        description="Something went wrong while loading fleet data. Try again; if it keeps failing, share the support code with your administrator."
+        title={t("error.title")}
+        description={t("error.description")}
         digest={digest}
         onRetry={retry}
       />

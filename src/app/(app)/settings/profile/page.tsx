@@ -1,24 +1,27 @@
-import type { Metadata } from "next";
-
 import { ChangePasswordForm } from "@/components/settings/change-password-form";
+import { LanguageForm } from "@/components/settings/language-form";
 import { ProfileForm } from "@/components/settings/profile-form";
 import { SettingsSection } from "@/components/settings/section-card";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { ROLE_DESCRIPTIONS } from "@/lib/auth/roles";
+import { getT, metadataTitle } from "@/i18n/server";
 import { getMyProfile } from "@/server/queries/users";
 
-export const metadata: Metadata = { title: "Profile · Settings" };
+export const generateMetadata = metadataTitle("settings", "profile.meta");
 
 export default async function ProfileSettingsPage() {
-  const profile = await getMyProfile();
+  const [profile, t, common] = await Promise.all([
+    getMyProfile(),
+    getT("settings"),
+    getT("common"),
+  ]);
 
   return (
     <div className="space-y-10">
-      <SettingsSection title="Your profile" description="How colleagues see you across TruckPilot AI.">
+      <SettingsSection title={t("profile.title")} description={t("profile.description")}>
         <div className="mb-6 flex items-center justify-between gap-4 rounded-lg bg-muted/60 px-4 py-3">
           <div className="min-w-0">
-            <p className="text-sm font-medium text-foreground">Role</p>
-            <p className="text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[profile.role]}</p>
+            <p className="text-sm font-medium text-foreground">{t("profile.role")}</p>
+            <p className="text-xs text-muted-foreground">{common.dynamic(`roles.${profile.role}.description`)}</p>
           </div>
           <StatusBadge domain="role" value={profile.role} />
         </div>
@@ -28,10 +31,11 @@ export default async function ProfileSettingsPage() {
         />
       </SettingsSection>
 
-      <SettingsSection
-        title="Password"
-        description="Use at least 12 characters. You'll stay signed in on this device after changing it."
-      >
+      <SettingsSection title={t("language.title")} description={t("language.description")}>
+        <LanguageForm />
+      </SettingsSection>
+
+      <SettingsSection title={t("password.title")} description={t("password.description")}>
         <ChangePasswordForm />
       </SettingsSection>
     </div>

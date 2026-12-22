@@ -22,7 +22,15 @@ export function LogoMark({ className }: { className?: string }) {
   );
 }
 
-export function Wordmark({ className, tone = "dark" }: { className?: string; tone?: "dark" | "light" }) {
+export function Wordmark({
+  className,
+  tone = "dark",
+  tagline = "Fleet operations & compliance",
+}: {
+  className?: string;
+  tone?: "dark" | "light";
+  tagline?: string;
+}) {
   return (
     <div className={cn("flex items-center gap-3", className)}>
       <LogoMark className="size-9" />
@@ -36,7 +44,7 @@ export function Wordmark({ className, tone = "dark" }: { className?: string; ton
           TruckPilot <span className={tone === "light" ? "text-blue-300" : "text-primary"}>AI</span>
         </div>
         <div className={cn("text-[11px]", tone === "light" ? "text-sidebar-muted" : "text-muted-foreground")}>
-          Fleet operations &amp; compliance
+          {tagline}
         </div>
       </div>
     </div>

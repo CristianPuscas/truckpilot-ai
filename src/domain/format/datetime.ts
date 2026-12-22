@@ -37,15 +37,19 @@ const STYLE_OPTIONS: Record<DateTimeStyle, Intl.DateTimeFormatOptions> = {
 
 const formatterCache = new Map<string, Intl.DateTimeFormat>();
 
+/** Default BCP 47 locale; callers pass the user's (`src/i18n/format.ts` binds it). */
+export const DEFAULT_INTL_LOCALE = "en-US";
+
 function getFormatter(
   timeZone: string,
   options: Intl.DateTimeFormatOptions,
   key: string,
+  locale: string = DEFAULT_INTL_LOCALE,
 ): Intl.DateTimeFormat {
-  const cacheKey = `${timeZone}|${key}`;
+  const cacheKey = `${locale}|${timeZone}|${key}`;
   let fmt = formatterCache.get(cacheKey);
   if (!fmt) {
-    fmt = new Intl.DateTimeFormat("en-US", { ...options, timeZone });
+    fmt = new Intl.DateTimeFormat(locale, { ...options, timeZone });
     formatterCache.set(cacheKey, fmt);
   }
   return fmt;
@@ -74,16 +78,20 @@ export function formatInTz(
   input: DateInput,
   timeZone: string,
   style: DateTimeStyle = "datetime",
+  locale: string = DEFAULT_INTL_LOCALE,
 ): string {
   if (!isValidTimeZone(timeZone)) {
     throw new RangeError(`Invalid IANA timezone: ${timeZone}`);
   }
-  return getFormatter(timeZone, STYLE_OPTIONS[style], style).format(
+  return getFormatter(timeZone, STYLE_OPTIONS[style], style, locale).format(
     toDate(input),
   );
 }
 
-/** Short timezone abbreviation at that instant, e.g. "CST" / "CDT". */
+/**
+ * Short timezone abbreviation at that instant, e.g. "CST" / "CDT". Always en-US: the
+ * US abbreviations are what dispatch uses, other locales would print "GMT-6".
+ */
 export function timeZoneAbbreviation(input: DateInput, timeZone: string): string {
   const parts = getFormatter(
     timeZone,
@@ -100,6 +108,7 @@ export function timeZoneAbbreviation(input: DateInput, timeZone: string): string
 export function formatCalendarDate(
   isoDate: string,
   style: "short" | "long" | "weekday" = "long",
+  locale: string = DEFAULT_INTL_LOCALE,
 ): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
   if (!match) throw new RangeError(`Invalid calendar date: ${isoDate}`);
@@ -111,7 +120,7 @@ export function formatCalendarDate(
       : style === "weekday"
         ? { weekday: "short", month: "short", day: "numeric" }
         : { year: "numeric", month: "short", day: "numeric" };
-  return getFormatter("UTC", options, `cal-${style}`).format(utc);
+  return getFormatter("UTC", options, `cal-${style}`, locale).format(utc);
 }
 
 const RELATIVE_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
@@ -123,25 +132,39 @@ const RELATIVE_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
   ["minute", 60],
 ];
 
-const relativeFormatter = new Intl.RelativeTimeFormat("en-US", {
-  numeric: "auto",
-  style: "short",
-});
+const relativeFormatters = new Map<string, Intl.RelativeTimeFormat>();
+
+function relativeFormatter(locale: string): Intl.RelativeTimeFormat {
+  let fmt = relativeFormatters.get(locale);
+  if (!fmt) {
+    fmt = new Intl.RelativeTimeFormat(locale, { numeric: "auto", style: "short" });
+    relativeFormatters.set(locale, fmt);
+  }
+  return fmt;
+}
+
+/** "just now" per language (Intl has no such phrase; keyed by primary subtag). */
+const JUST_NOW: Record<string, string> = { en: "just now", ro: "chiar acum", ru: "только что" };
 
 /**
  * Relative time from `now`: "just now", "5 min. ago", "in 2 hr.", "yesterday".
  * `now` is required so the function stays pure and testable.
  */
-export function formatRelative(input: DateInput, now: DateInput): string {
+export function formatRelative(
+  input: DateInput,
+  now: DateInput,
+  locale: string = DEFAULT_INTL_LOCALE,
+): string {
   const diffSeconds = Math.round(
     (toDate(input).getTime() - toDate(now).getTime()) / 1000,
   );
   const abs = Math.abs(diffSeconds);
-  if (abs < 45) return "just now";
+  const justNow = JUST_NOW[locale.split("-")[0] ?? "en"] ?? JUST_NOW.en!;
+  if (abs < 45) return justNow;
   for (const [unit, seconds] of RELATIVE_UNITS) {
     if (abs >= seconds || unit === "minute") {
-      return relativeFormatter.format(Math.round(diffSeconds / seconds), unit);
+      return relativeFormatter(locale).format(Math.round(diffSeconds / seconds), unit);
     }
   }
-  return "just now";
+  return justNow;
 }

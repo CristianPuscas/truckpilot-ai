@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 
 import { AccessDeniedNotice } from "@/components/shared/access-denied-notice";
@@ -8,9 +7,12 @@ import {
   CardSkeleton,
   ChartSkeleton,
   ListSkeleton,
+  PageHeaderSkeleton,
   StatGridSkeleton,
   TableSkeleton,
 } from "@/components/shared/skeletons";
+import { getT, metadataTitle } from "@/i18n/server";
+import { msgToken, type MessageKey } from "@/i18n/translator";
 import type { DashboardScope } from "@/server/queries/dashboard";
 
 import {
@@ -25,21 +27,41 @@ import {
   TimezoneNote,
 } from "./_sections";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export const generateMetadata = metadataTitle("dashboard", "meta.title");
 
 function Section({
   name,
   fallback,
   children,
 }: {
-  name: string;
+  /** dashboard `sections.<name>`: named in the error state if the widget fails. */
+  name: MessageKey<"dashboard"> & `sections.${string}`;
   fallback: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <SectionErrorBoundary section={name}>
+    <SectionErrorBoundary section={msgToken("dashboard", name)}>
       <Suspense fallback={fallback}>{children}</Suspense>
     </SectionErrorBoundary>
+  );
+}
+
+async function DashboardHeader() {
+  const t = await getT("dashboard");
+  return (
+    <PageHeader
+      title={t("title")}
+      description={
+        <Suspense fallback={t("subtitle")}>
+          {t("subtitle")} · <TimezoneNote />
+        </Suspense>
+      }
+      actions={
+        <Suspense fallback={null}>
+          <ScopeControl />
+        </Suspense>
+      }
+    />
   );
 }
 
@@ -57,29 +79,19 @@ export default function DashboardPage({
       <Suspense fallback={null}>
         <AccessDeniedNotice />
       </Suspense>
-      <PageHeader
-        title="Dashboard"
-        description={
-          <Suspense fallback="Live fleet, load and compliance overview">
-            Live fleet, load and compliance overview · <TimezoneNote />
-          </Suspense>
-        }
-        actions={
-          <Suspense fallback={null}>
-            <ScopeControl />
-          </Suspense>
-        }
-      />
+      <Suspense fallback={<PageHeaderSkeleton />}>
+        <DashboardHeader />
+      </Suspense>
 
       <div className="flex flex-col gap-4">
-        <Section name="fleet statistics" fallback={<StatGridSkeleton />}>
+        <Section name="sections.stats" fallback={<StatGridSkeleton />}>
           <StatsSection scope={scope} />
         </Section>
 
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="lg:col-span-2">
             <Section
-              name="fleet activity"
+              name="sections.fleetActivity"
               fallback={
                 <CardSkeleton className="h-full">
                   <ChartSkeleton height={290} />
@@ -90,7 +102,7 @@ export default function DashboardPage({
             </Section>
           </div>
           <Section
-            name="driver status"
+            name="sections.driverStatus"
             fallback={
               <CardSkeleton className="h-full">
                 <ListSkeleton rows={5} />
@@ -104,14 +116,14 @@ export default function DashboardPage({
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="lg:col-span-2">
             <Section
-              name="drivers"
+              name="sections.drivers"
               fallback={<TableSkeleton rows={6} columns={5} className="h-full" />}
             >
               <DriversNowSection scope={scope} />
             </Section>
           </div>
           <Section
-            name="HOS alerts"
+            name="sections.hosAlerts"
             fallback={
               <CardSkeleton className="h-full">
                 <ListSkeleton rows={4} />
@@ -125,7 +137,7 @@ export default function DashboardPage({
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="lg:col-span-2">
             <Section
-              name="recent activity"
+              name="sections.recentActivity"
               fallback={
                 <CardSkeleton className="h-full">
                   <ListSkeleton rows={6} />
@@ -136,7 +148,7 @@ export default function DashboardPage({
             </Section>
           </div>
           <Section
-            name="notifications"
+            name="sections.notifications"
             fallback={
               <CardSkeleton className="h-full">
                 <ListSkeleton rows={4} />

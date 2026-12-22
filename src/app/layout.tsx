@@ -33,7 +33,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
+      // Static default; <HtmlLang /> (src/i18n/client.tsx) sets the resolved locale.
       lang="en"
+      suppressHydrationWarning
       className={cn(fontSans.variable, fontMono.variable, "h-full antialiased")}
     >
       <body className="min-h-full font-sans">

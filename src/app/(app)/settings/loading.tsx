@@ -2,7 +2,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function SettingsLoading() {
   return (
-    <div className="space-y-8" aria-busy="true" aria-label="Loading settings">
+    <div className="space-y-8" aria-busy="true">
       {Array.from({ length: 2 }, (_, i) => (
         <div key={i} className="grid gap-4 xl:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] xl:gap-8">
           <div className="space-y-2">

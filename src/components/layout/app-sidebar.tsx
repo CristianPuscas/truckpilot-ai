@@ -9,10 +9,10 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarRail,
 } from "@/components/ui/sidebar";
 
 import { LogoMark, Wordmark } from "./logo";
+import { LocalizedSidebarRail } from "./sidebar-toggle";
 
 /**
  * Navy app sidebar frame. The role-filtered nav and the company footer are
@@ -31,7 +31,7 @@ export function AppSidebar({ nav, footer }: { nav: ReactNode; footer: ReactNode 
               tooltip="TruckPilot AI"
               className="h-10 gap-2.5 px-1 hover:bg-transparent active:bg-transparent group-data-[collapsible=icon]:p-0!"
             >
-              <Link href="/dashboard" aria-label="TruckPilot AI — dashboard">
+              <Link href="/dashboard" aria-label="TruckPilot AI">
                 <LogoMark className="size-8!" />
                 <Wordmark />
               </Link>
@@ -43,7 +43,7 @@ export function AppSidebar({ nav, footer }: { nav: ReactNode; footer: ReactNode 
       <SidebarFooter className="border-t border-sidebar-border/70 p-3 group-data-[collapsible=icon]:p-2">
         {footer}
       </SidebarFooter>
-      <SidebarRail />
+      <LocalizedSidebarRail />
     </Sidebar>
   );
 }

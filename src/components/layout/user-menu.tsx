@@ -1,8 +1,9 @@
 "use client";
 
-import { ChevronsUpDown, LogOut, UserRound } from "lucide-react";
+import { Check, ChevronsUpDown, Languages, LogOut, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useTransition } from "react";
+import { toast } from "sonner";
 
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -13,11 +14,16 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLocale, useT } from "@/i18n/client";
+import { LOCALE_LABELS, LOCALES } from "@/i18n/config";
 import type { StaffSession } from "@/lib/auth/types";
-import { ROLE_LABELS } from "@/lib/auth/roles";
+import { setLocale } from "@/server/actions/locale";
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -35,6 +41,19 @@ export function UserMenu({
   signOut: () => Promise<void>;
 }) {
   const [pending, startTransition] = useTransition();
+  const [switching, startSwitch] = useTransition();
+  const t = useT("common");
+  const locale = useLocale();
+  const roleLabel = t.dynamic(`status.role.${staff.role}`, undefined, staff.role);
+
+  function switchLanguage(next: string) {
+    if (next === locale) return;
+    // The action sets the cookie (+ profile); Next re-renders the route in the new language.
+    startSwitch(async () => {
+      const result = await setLocale(next);
+      if (!result.ok) toast.error(result.error.message);
+    });
+  }
 
   return (
     <DropdownMenu>
@@ -42,7 +61,7 @@ export function UserMenu({
         <button
           type="button"
           className="flex items-center gap-2 rounded-lg py-1 pr-1.5 pl-1 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/40 aria-expanded:bg-muted"
-          aria-label={`Account menu for ${staff.fullName}`}
+          aria-label={t("userMenu.label", { name: staff.fullName })}
         >
           <Avatar className="size-8 rounded-lg">
             <AvatarFallback className="rounded-lg bg-[#0B1B33] text-xs font-semibold text-white">
@@ -51,7 +70,7 @@ export function UserMenu({
           </Avatar>
           <span className="hidden min-w-0 flex-col leading-tight lg:flex">
             <span className="max-w-40 truncate text-[13px] font-medium">{staff.fullName}</span>
-            <span className="text-[11px] text-muted-foreground">{ROLE_LABELS[staff.role]}</span>
+            <span className="text-[11px] text-muted-foreground">{roleLabel}</span>
           </span>
           <ChevronsUpDown className="hidden size-3.5 text-muted-foreground lg:block" aria-hidden />
         </button>
@@ -67,9 +86,30 @@ export function UserMenu({
           <DropdownMenuItem asChild>
             <Link href="/settings/profile">
               <UserRound />
-              Profile
+              {t("userMenu.profile")}
             </Link>
           </DropdownMenuItem>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger disabled={switching} data-testid="language-menu">
+              <Languages />
+              <span className="flex-1">{t("userMenu.language")}</span>
+              <span className="text-xs text-muted-foreground">{LOCALE_LABELS[locale]}</span>
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="w-40">
+              {LOCALES.map((l) => (
+                <DropdownMenuItem
+                  key={l}
+                  lang={l}
+                  data-locale={l}
+                  disabled={switching}
+                  onSelect={() => switchLanguage(l)}
+                >
+                  <Check className={l === locale ? "opacity-100" : "opacity-0"} aria-hidden />
+                  {LOCALE_LABELS[l]}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem
@@ -83,7 +123,7 @@ export function UserMenu({
           }}
         >
           <LogOut />
-          {pending ? "Signing out…" : "Sign out"}
+          {pending ? t("userMenu.signingOut") : t("userMenu.signOut")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

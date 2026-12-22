@@ -1,36 +1,39 @@
-/** Number, money and distance formatters. Pure. */
+/** Number, money and distance formatters. Pure. `locale` is a BCP 47 tag (default en-US). */
 
-const integerFormatter = new Intl.NumberFormat("en-US", {
-  maximumFractionDigits: 0,
-});
+const DEFAULT_LOCALE = "en-US";
+const cache = new Map<string, Intl.NumberFormat>();
 
-const usdFormatter = new Intl.NumberFormat("en-US", {
+function nf(locale: string, key: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const cacheKey = `${locale}|${key}`;
+  let fmt = cache.get(cacheKey);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat(locale, options);
+    cache.set(cacheKey, fmt);
+  }
+  return fmt;
+}
+
+// USD everywhere (US company); `narrowSymbol` keeps "$" in every locale ("1.234,56 $").
+const USD: Intl.NumberFormatOptions = {
   style: "currency",
   currency: "USD",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-
-const usdWholeFormatter = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
-
-const milesFormatter = new Intl.NumberFormat("en-US", {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 1,
-});
+  currencyDisplay: "narrowSymbol",
+};
 
 function assertFinite(value: number, what: string): void {
   if (!Number.isFinite(value)) throw new RangeError(`Invalid ${what}: ${value}`);
 }
 
-/** `12345` → `"12,345"`. */
-export function formatNumber(value: number): string {
+/** `12345` → `"12,345"` (ro `"12.345"`, ru `"12 345"`). */
+export function formatNumber(value: number, locale: string = DEFAULT_LOCALE): string {
   assertFinite(value, "number");
-  return integerFormatter.format(value);
+  return nf(locale, "int", { maximumFractionDigits: 0 }).format(value);
+}
+
+/** Decimal with up to `maxFractionDigits` (default 1): `12.25` → `"12.3"`. */
+export function formatDecimal(value: number, maxFractionDigits = 1, locale: string = DEFAULT_LOCALE): string {
+  assertFinite(value, "number");
+  return nf(locale, `dec${maxFractionDigits}`, { maximumFractionDigits: maxFractionDigits }).format(value);
 }
 
 /**
@@ -40,38 +43,44 @@ export function formatNumber(value: number): string {
 export function formatMoney(
   cents: number | bigint,
   options: { whole?: boolean } = {},
+  locale: string = DEFAULT_LOCALE,
 ): string {
   const value = typeof cents === "bigint" ? Number(cents) : cents;
   assertFinite(value, "amount");
   if (!Number.isInteger(value)) {
     throw new RangeError(`Money must be integer cents, got ${value}`);
   }
-  return (options.whole ? usdWholeFormatter : usdFormatter).format(value / 100);
+  const fmt = options.whole
+    ? nf(locale, "usd0", { ...USD, minimumFractionDigits: 0, maximumFractionDigits: 0 })
+    : nf(locale, "usd2", { ...USD, minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return fmt.format(value / 100);
 }
 
-/** `1234.56` → `"1,234.6 mi"`; `{ unit: false }` → `"1,234.6"`. */
+/** `1234.56` → `"1,234.6 mi"`; `{ unit: false }` → `"1,234.6"`. The unit stays "mi" (US miles). */
 export function formatMiles(
   miles: number | string,
   options: { unit?: boolean } = {},
+  locale: string = DEFAULT_LOCALE,
 ): string {
   const value = typeof miles === "string" ? Number(miles) : miles;
   assertFinite(value, "distance");
-  const text = milesFormatter.format(value);
+  const text = nf(locale, "miles", { minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(value);
   return options.unit === false ? text : `${text} mi`;
 }
 
 /** Rate per mile from cents and miles: `(250000, 1000)` → `"$2.50/mi"`. `null` if miles is 0. */
-export function formatRatePerMile(cents: number, miles: number): string | null {
+export function formatRatePerMile(cents: number, miles: number, locale: string = DEFAULT_LOCALE): string | null {
   assertFinite(cents, "amount");
   assertFinite(miles, "distance");
   if (miles <= 0) return null;
-  return `${usdFormatter.format(cents / 100 / miles)}/mi`;
+  const fmt = nf(locale, "usd2", { ...USD, minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${fmt.format(cents / 100 / miles)}/mi`;
 }
 
 /** `0.1234` → `"12.3%"`. */
-export function formatPercent(ratio: number, fractionDigits = 1): string {
+export function formatPercent(ratio: number, fractionDigits = 1, locale: string = DEFAULT_LOCALE): string {
   assertFinite(ratio, "ratio");
-  return new Intl.NumberFormat("en-US", {
+  return nf(locale, `pct${fractionDigits}`, {
     style: "percent",
     minimumFractionDigits: 0,
     maximumFractionDigits: fractionDigits,

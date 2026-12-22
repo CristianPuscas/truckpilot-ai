@@ -1,3 +1,4 @@
+import { Msg } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 /** TruckPilot AI logo mark: a highway vanishing into a heading chevron. */
@@ -23,7 +24,7 @@ export function Wordmark({ className }: { className?: string }) {
         TruckPilot <span className="text-blue-400">AI</span>
       </span>
       <span className="mt-1 truncate text-[10px] font-medium tracking-[0.14em] text-sidebar-muted uppercase">
-        Fleet operations
+        <Msg ns="common" k="shell.tagline" />
       </span>
     </span>
   );

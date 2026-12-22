@@ -1,5 +1,6 @@
 import { FlaskConical } from "lucide-react";
 
+import { getT } from "@/i18n/server";
 import { cn } from "@/lib/utils";
 
 /** True when the company name marks the database as demo data (§8: starts with "DEMO"). */
@@ -11,13 +12,14 @@ export function isDemoCompanyName(companyName: string | null | undefined): boole
  * Persistent banner shown while the database holds seeded demo data (§8).
  * The app shell decides whether to render it from `company_settings.company_name`.
  */
-export function DemoDataBanner({
+export async function DemoDataBanner({
   companyName,
   className,
 }: {
   companyName: string;
   className?: string;
 }) {
+  const t = await getT("common");
   return (
     <div
       role="status"
@@ -27,17 +29,16 @@ export function DemoDataBanner({
       )}
     >
       <FlaskConical className="size-3.5 shrink-0 text-amber-600" aria-hidden />
-      <span className="font-semibold whitespace-nowrap">Demo data</span>
-      <span className="truncate text-amber-800">
-        {companyName} — every driver, load and record shown is fictitious seed
-        data, not real operations.
+      <span className="font-semibold whitespace-nowrap">{t("demo.title")}</span>
+      <span className="truncate text-amber-800" title={t("demo.banner", { company: companyName })}>
+        {t("demo.banner", { company: companyName })}
       </span>
     </div>
   );
 }
 
-/** Small pill for the sidebar footer. */
-export function DemoDataPill({ className }: { className?: string }) {
+/** Small pill for the sidebar footer (`label`: translated "Demo data"). */
+export function DemoDataPill({ className, label }: { className?: string; label: string }) {
   return (
     <span
       className={cn(
@@ -45,7 +46,7 @@ export function DemoDataPill({ className }: { className?: string }) {
         className,
       )}
     >
-      Demo data
+      {label}
     </span>
   );
 }

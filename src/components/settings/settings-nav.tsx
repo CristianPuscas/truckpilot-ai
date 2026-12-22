@@ -16,10 +16,10 @@ export type SettingsNavItem = {
 };
 
 /** Settings section navigation. Items are pre-filtered by role on the server. */
-export function SettingsNav({ items }: { items: SettingsNavItem[] }) {
+export function SettingsNav({ items, label }: { items: SettingsNavItem[]; label: string }) {
   const pathname = usePathname();
   return (
-    <nav aria-label="Settings sections" className="flex gap-1 overflow-x-auto lg:flex-col">
+    <nav aria-label={label} className="flex gap-1 overflow-x-auto lg:flex-col">
       {items.map((item) => {
         const Icon = ICONS[item.key];
         const active = pathname === item.href || pathname.startsWith(`${item.href}/`);

@@ -20,11 +20,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 import { applyServerFieldErrors } from "@/lib/validation/form-errors";
 import {
   companySettingsSchema,
-  HOS_CYCLE_LABELS,
   HOS_CYCLE_RULES,
   type CompanySettingsInput,
   type CompanySettingsValues,
@@ -45,6 +45,7 @@ type NumberField = {
 const ALL_FIELDS = Object.keys(companySettingsSchema.shape) as FieldPath<CompanySettingsInput>[];
 
 export function CompanySettingsForm({ defaultValues }: { defaultValues: CompanySettingsInput }) {
+  const t = useT("settings");
   const form = useForm<CompanySettingsInput, unknown, CompanySettingsValues>({
     resolver: zodResolver(companySettingsSchema),
     defaultValues,
@@ -54,7 +55,7 @@ export function CompanySettingsForm({ defaultValues }: { defaultValues: CompanyS
     const raw = form.getValues();
     const result = await updateCompanySettings(raw);
     if (result.ok) {
-      toast.success("Company settings saved");
+      toast.success(t("company.saved"));
       form.reset(raw);
     } else {
       applyServerFieldErrors(form.setError, result.error, ALL_FIELDS);
@@ -66,32 +67,42 @@ export function CompanySettingsForm({ defaultValues }: { defaultValues: CompanyS
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-10 pb-24">
-      <SettingsSection
-        title="Company"
-        description="Legal identity used on reports and exports. USDOT and MC are optional until you go live."
-      >
+      <SettingsSection title={t("company.identity.title")} description={t("company.identity.description")}>
         <FieldGroup>
-          <TextField control={form.control} name="companyName" label="Company name" autoComplete="organization" />
+          <TextField
+            control={form.control}
+            name="companyName"
+            label={t("company.identity.name")}
+            autoComplete="organization"
+          />
           <div className="grid gap-6 sm:grid-cols-2">
-            <TextField control={form.control} name="usdotNumber" label="USDOT number" inputMode="numeric" placeholder="e.g. 1234567" />
-            <TextField control={form.control} name="mcNumber" label="MC number" placeholder="e.g. MC-123456" />
+            <TextField
+              control={form.control}
+              name="usdotNumber"
+              label={t("company.identity.usdot")}
+              inputMode="numeric"
+              placeholder={t("company.identity.usdotPlaceholder")}
+            />
+            <TextField
+              control={form.control}
+              name="mcNumber"
+              label={t("company.identity.mc")}
+              placeholder={t("company.identity.mcPlaceholder")}
+            />
           </div>
         </FieldGroup>
       </SettingsSection>
 
-      <SettingsSection
-        title="Home terminal"
-        description="HOS days and all compliance times are evaluated in the home terminal timezone."
-      >
+      <SettingsSection title={t("company.terminal.title")} description={t("company.terminal.description")}>
         <FieldGroup>
           <Controller
             name="homeTerminalTimezone"
             control={form.control}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="cs-timezone">Home terminal timezone</FieldLabel>
+                <FieldLabel htmlFor="cs-timezone">{t("company.terminal.timezone")}</FieldLabel>
                 <TimezoneCombobox id="cs-timezone" value={field.value} onChange={field.onChange} invalid={fieldState.invalid} />
-                <FieldDescription>IANA timezone, e.g. America/Chicago. Daylight saving is handled automatically.</FieldDescription>
+                <FieldDescription>{t("company.terminal.timezoneHelp")}</FieldDescription>
                 {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
               </Field>
             )}
@@ -101,7 +112,7 @@ export function CompanySettingsForm({ defaultValues }: { defaultValues: CompanyS
             control={form.control}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="cs-address">Home terminal address</FieldLabel>
+                <FieldLabel htmlFor="cs-address">{t("company.terminal.address")}</FieldLabel>
                 <Textarea {...field} value={field.value ?? ""} id="cs-address" rows={2} aria-invalid={fieldState.invalid} />
                 {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
               </Field>
@@ -110,17 +121,14 @@ export function CompanySettingsForm({ defaultValues }: { defaultValues: CompanyS
         </FieldGroup>
       </SettingsSection>
 
-      <SettingsSection
-        title="Hours of Service"
-        description="Property-carrying rules (49 CFR 395). Choose the cycle your carrier operates under."
-      >
+      <SettingsSection title={t("company.hos.title")} description={t("company.hos.description")}>
         <FieldGroup>
           <Controller
             name="hosCycleRule"
             control={form.control}
             render={({ field }) => (
               <Field>
-                <FieldLabel id="cs-cycle-label">Cycle</FieldLabel>
+                <FieldLabel id="cs-cycle-label">{t("company.hos.cycle")}</FieldLabel>
                 <div role="radiogroup" aria-labelledby="cs-cycle-label" className="grid gap-3 sm:grid-cols-2">
                   {HOS_CYCLE_RULES.map((rule) => {
                     const selected = field.value === rule;
@@ -136,11 +144,11 @@ export function CompanySettingsForm({ defaultValues }: { defaultValues: CompanyS
                           selected ? "border-primary/40 bg-accent/60" : "hover:bg-muted",
                         )}
                       >
-                        <span className="block text-sm font-semibold text-foreground">{HOS_CYCLE_LABELS[rule]}</span>
+                        <span className="block text-sm font-semibold text-foreground">
+                          {t(`company.hos.cycles.${rule}.label`)}
+                        </span>
                         <span className="block text-xs text-muted-foreground">
-                          {rule === "us_60_7"
-                            ? "Carriers that do not operate every day of the week."
-                            : "Carriers operating vehicles every day of the week."}
+                          {t(`company.hos.cycles.${rule}.description`)}
                         </span>
                       </button>
                     );
@@ -154,9 +162,9 @@ export function CompanySettingsForm({ defaultValues }: { defaultValues: CompanyS
             control={form.control}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid} className="sm:max-w-56">
-                <FieldLabel htmlFor="cs-day-start">24-hour period starts at</FieldLabel>
+                <FieldLabel htmlFor="cs-day-start">{t("company.hos.dayStart")}</FieldLabel>
                 <Input {...field} id="cs-day-start" type="time" step={60} aria-invalid={fieldState.invalid} />
-                <FieldDescription>Home-terminal time. Usually midnight.</FieldDescription>
+                <FieldDescription>{t("company.hos.dayStartHelp")}</FieldDescription>
                 {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
               </Field>
             )}
@@ -165,85 +173,96 @@ export function CompanySettingsForm({ defaultValues }: { defaultValues: CompanyS
           <ToggleField
             control={form.control}
             name="hosRestart34Enabled"
-            label="34-hour restart"
-            description="A 34+ consecutive hour off-duty period resets the 60/70-hour cycle."
+            label={t("company.hos.restart34")}
+            description={t("company.hos.restart34Help")}
           />
           <ToggleField
             control={form.control}
             name="hosSplitSleeperEnabled"
-            label="Split sleeper berth"
-            description="Allow 7/3 and 8/2 sleeper-berth pairings to pause the 14-hour window."
+            label={t("company.hos.splitSleeper")}
+            description={t("company.hos.splitSleeperHelp")}
           />
           <ToggleField
             control={form.control}
             name="hosAdverseDrivingEnabled"
-            label="Adverse driving conditions"
-            description="Up to 2 extra driving hours when conditions could not be known before dispatch."
+            label={t("company.hos.adverse")}
+            description={t("company.hos.adverseHelp")}
             requiresVerification
           />
           <ToggleField
             control={form.control}
             name="hosShortHaulEnabled"
-            label="Short-haul exception (150 air-miles)"
-            description="Reserved. The HOS engine reports this exception as not applied."
+            label={t("company.hos.shortHaul")}
+            description={t("company.hos.reservedHelp")}
             requiresVerification
           />
           <ToggleField
             control={form.control}
             name="hosBigDay16hEnabled"
-            label="16-hour property-carrying exception"
-            description="Reserved. The HOS engine reports this exception as not applied."
+            label={t("company.hos.bigDay")}
+            description={t("company.hos.reservedHelp")}
             requiresVerification
           />
         </FieldGroup>
       </SettingsSection>
 
-      <SettingsSection
-        title="HOS warning thresholds"
-        description="Warn dispatch and Safety this many minutes before a limit is reached."
-      >
+      <SettingsSection title={t("company.thresholds.title")} description={t("company.thresholds.description")}>
         <div className="grid gap-6 sm:grid-cols-2">
-          <NumberInput control={form.control} name="hosWarnDriveMin" label="11-hour driving" unit="min" max={660} />
-          <NumberInput control={form.control} name="hosWarnShiftMin" label="14-hour window" unit="min" max={840} />
-          <NumberInput control={form.control} name="hosWarnBreakMin" label="30-minute break" unit="min" max={480} />
-          <NumberInput control={form.control} name="hosWarnCycleMin" label="60/70-hour cycle" unit="min" max={4200} />
+          <NumberInput control={form.control} name="hosWarnDriveMin" label={t("company.thresholds.drive")} unit={t("units.min")} max={660} />
+          <NumberInput control={form.control} name="hosWarnShiftMin" label={t("company.thresholds.shift")} unit={t("units.min")} max={840} />
+          <NumberInput control={form.control} name="hosWarnBreakMin" label={t("company.thresholds.break")} unit={t("units.min")} max={480} />
+          <NumberInput control={form.control} name="hosWarnCycleMin" label={t("company.thresholds.cycle")} unit={t("units.min")} max={4200} />
         </div>
       </SettingsSection>
 
-      <SettingsSection title="Compliance alerts" description="When to flag expiring documents and credentials.">
+      <SettingsSection title={t("company.alerts.title")} description={t("company.alerts.description")}>
         <FieldGroup>
           <div className="grid gap-6 sm:grid-cols-2">
-            <NumberInput control={form.control} name="docExpiryAlertDays" label="Document expiry alert" unit="days" min={1} max={365} />
-            <NumberInput control={form.control} name="cdlExpiryAlertDays" label="CDL / medical card alert" unit="days" min={1} max={365} />
+            <NumberInput
+              control={form.control}
+              name="docExpiryAlertDays"
+              label={t("company.alerts.documents")}
+              unit={t("units.days")}
+              min={1}
+              max={365}
+            />
+            <NumberInput
+              control={form.control}
+              name="cdlExpiryAlertDays"
+              label={t("company.alerts.cdl")}
+              unit={t("units.days")}
+              min={1}
+              max={365}
+            />
           </div>
           <FieldSeparator />
           <ToggleField
             control={form.control}
             name="requireIndependentCorrectionReview"
-            label="Independent correction review"
-            description="A duty-status correction must be approved by someone other than the requester."
+            label={t("company.alerts.independentReview")}
+            description={t("company.alerts.independentReviewHelp")}
           />
         </FieldGroup>
       </SettingsSection>
 
-      <SettingsSection title="Planning & AI" description="Estimates and assistant features.">
+      <SettingsSection title={t("company.planning.title")} description={t("company.planning.description")}>
         <FieldGroup>
           <NumberInput
             control={form.control}
             name="planningAvgSpeedMph"
-            label="Planning average speed"
-            unit="mph"
+            label={t("company.planning.speed")}
+            unit={t("units.mph")}
             min={20}
             max={70}
             step={0.5}
-            description="Used only for load-feasibility estimates, never for HOS calculations."
+            description={t("company.planning.speedHelp")}
           />
           <FieldSeparator />
           <ToggleField
             control={form.control}
             name="aiEnabled"
-            label="AI assistant"
-            description="Allow staff to use the AI assistant and document analysis. AI suggestions are never applied automatically."
+            label={t("company.planning.ai")}
+            description={t("company.planning.aiHelp")}
           />
         </FieldGroup>
       </SettingsSection>
@@ -255,13 +274,13 @@ export function CompanySettingsForm({ defaultValues }: { defaultValues: CompanyS
         )}
         aria-hidden={!isDirty}
       >
-        <span className="text-sm text-muted-foreground">You have unsaved changes</span>
+        <span className="text-sm text-muted-foreground">{t("company.unsaved")}</span>
         <Button type="button" variant="ghost" disabled={isSubmitting} onClick={() => form.reset()}>
-          Discard
+          {t("actions.discard")}
         </Button>
         <Button type="submit" disabled={!isDirty || isSubmitting}>
           {isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : null}
-          Save settings
+          {t("company.save")}
         </Button>
       </div>
     </form>
@@ -362,6 +381,7 @@ function ToggleField({
   description: string;
   requiresVerification?: boolean;
 }) {
+  const t = useT("settings");
   const id = `cs-${name}`;
   return (
     <Controller
@@ -375,15 +395,13 @@ function ToggleField({
               {requiresVerification ? (
                 <Badge variant="outline" className="h-5 gap-1 border-warning/40 bg-warning/10 px-1.5 text-[11px] text-warning">
                   <AlertTriangle className="size-3" aria-hidden />
-                  Requires verification
+                  {t("company.requiresVerification")}
                 </Badge>
               ) : null}
             </FieldLabel>
             <FieldDescription>
               {description}
-              {requiresVerification
-                ? " Confirm with your Safety/compliance lead that your operation qualifies before enabling."
-                : null}
+              {requiresVerification ? ` ${t("company.verificationHelp")}` : null}
             </FieldDescription>
           </FieldContent>
           <Switch id={id} checked={field.value} onCheckedChange={field.onChange} onBlur={field.onBlur} />

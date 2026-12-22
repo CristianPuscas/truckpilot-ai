@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { getT } from "@/i18n/server";
 import { logAuditEvent } from "@/lib/auth/audit";
 import { authorizeAction } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -14,8 +15,9 @@ import { updateProfileSchema, type UpdateProfileInput } from "@/lib/validation/u
 export async function updateMyProfile(input: UpdateProfileInput): Promise<ActionResult> {
   const auth = await authorizeAction();
   if (!auth.ok) return auth;
+  const t = await getT("settings", auth.staff.locale);
   const parsed = updateProfileSchema.safeParse(input);
-  if (!parsed.success) return validationFailure(parsed.error);
+  if (!parsed.success) return validationFailure(parsed.error, t("errors.correctFields"));
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -24,7 +26,7 @@ export async function updateMyProfile(input: UpdateProfileInput): Promise<Action
     .eq("id", auth.staff.userId)
     .select("id");
   if (error) return dbFailure(error);
-  if (!data?.length) return fail("FORBIDDEN", "Your profile could not be updated. Sign in again.");
+  if (!data?.length) return fail("FORBIDDEN", t("errors.profileUpdateFailed"));
 
   // Keep Auth user_metadata in sync for emails/templates (best effort).
   await supabase.auth.updateUser({ data: { full_name: parsed.data.fullName } });
@@ -38,8 +40,9 @@ export async function updateMyProfile(input: UpdateProfileInput): Promise<Action
 export async function changeMyPassword(input: ChangePasswordInput): Promise<ActionResult> {
   const auth = await authorizeAction();
   if (!auth.ok) return auth;
+  const t = await getT("settings", auth.staff.locale);
   const parsed = changePasswordSchema.safeParse(input);
-  if (!parsed.success) return validationFailure(parsed.error);
+  if (!parsed.success) return validationFailure(parsed.error, t("errors.correctFields"));
 
   const supabase = await createClient();
   const { error: verifyError } = await supabase.auth.signInWithPassword({
@@ -47,8 +50,8 @@ export async function changeMyPassword(input: ChangePasswordInput): Promise<Acti
     password: parsed.data.currentPassword,
   });
   if (verifyError) {
-    return fail("VALIDATION", "Your current password is incorrect.", {
-      currentPassword: ["Your current password is incorrect."],
+    return fail("VALIDATION", t("errors.currentPasswordIncorrect"), {
+      currentPassword: [t("errors.currentPasswordIncorrect")],
     });
   }
 
@@ -56,9 +59,7 @@ export async function changeMyPassword(input: ChangePasswordInput): Promise<Acti
   if (error) {
     if (error.code === "same_password" || error.code === "weak_password") {
       const message =
-        error.code === "same_password"
-          ? "Choose a password different from your current one."
-          : "This password is too weak.";
+        error.code === "same_password" ? t("errors.samePassword") : t("errors.weakPassword");
       return fail("VALIDATION", message, { password: [message] });
     }
     return dbFailure(error);

@@ -10,6 +10,7 @@ import {
 import Link from "next/link";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { getT } from "@/i18n/server";
 
 export type ActivityView = {
   id: string;
@@ -36,13 +37,14 @@ function iconFor(kind: string): [LucideIcon, string] {
 }
 
 /** Latest rows of `v_recent_activity` (§4.4). */
-export function RecentActivity({ items }: { items: ActivityView[] }) {
+export async function RecentActivity({ items }: { items: ActivityView[] }) {
   if (items.length === 0) {
+    const t = await getT("dashboard");
     return (
       <EmptyState
         icon={History}
-        title="No activity recorded yet"
-        description="Load status changes, duty-status events, documents, violations and corrections will be listed here as they happen."
+        title={t("recentActivity.emptyTitle")}
+        description={t("recentActivity.emptyDescription")}
       />
     );
   }

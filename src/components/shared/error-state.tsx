@@ -4,6 +4,7 @@ import { AlertTriangle, RotateCw } from "lucide-react";
 import { useTransition, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 type ErrorStateProps = {
@@ -17,14 +18,15 @@ type ErrorStateProps = {
 };
 
 export function ErrorState({
-  title = "Something went wrong",
-  description = "We couldn't load this data. Try again, and if it keeps happening contact your administrator.",
+  title,
+  description,
   digest,
   onRetry,
   variant = "inline",
   className,
 }: ErrorStateProps) {
   const [pending, startTransition] = useTransition();
+  const t = useT("common");
 
   return (
     <div
@@ -42,11 +44,11 @@ export function ErrorState({
         <AlertTriangle className="size-5" aria-hidden />
       </div>
       <div className="max-w-md space-y-1">
-        <p className="text-sm font-semibold text-foreground">{title}</p>
-        <p className="text-sm text-muted-foreground">{description}</p>
+        <p className="text-sm font-semibold text-foreground">{title ?? t("errorState.title")}</p>
+        <p className="text-sm text-muted-foreground">{description ?? t("errorState.description")}</p>
         {digest ? (
           <p className="pt-1 font-mono text-xs text-muted-foreground">
-            Support code: {digest}
+            {t("errorState.supportCode", { digest })}
           </p>
         ) : null}
       </div>
@@ -58,7 +60,7 @@ export function ErrorState({
           onClick={() => startTransition(() => onRetry())}
         >
           <RotateCw className={cn(pending && "animate-spin")} aria-hidden />
-          Try again
+          {t("actions.tryAgain")}
         </Button>
       ) : null}
     </div>

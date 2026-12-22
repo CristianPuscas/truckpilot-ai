@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { logAuditEvent } from "@/lib/auth/audit";
+import { getT } from "@/i18n/server";
 import { authorizeAction } from "@/lib/auth/session";
 import type { AppRole } from "@/lib/auth/roles";
 import { createAdminClient, type AdminSupabaseClient } from "@/lib/supabase/admin";
@@ -80,15 +81,16 @@ export async function inviteUser(
 ): Promise<ActionResult<InviteUserResult>> {
   const auth = await authorizeAction("users.manage");
   if (!auth.ok) return auth;
+  const t = await getT("settings", auth.staff.locale);
   const parsed = inviteUserSchema.safeParse(input);
-  if (!parsed.success) return validationFailure(parsed.error);
+  if (!parsed.success) return validationFailure(parsed.error, t("errors.correctFields"));
   const { email, fullName, role } = parsed.data;
   const delivery = input.delivery === "link" ? "link" : "email";
 
   const supabase = await createClient();
   if (await emailInUse(supabase, email)) {
-    return fail("CONFLICT", "A user with this email already exists.", {
-      email: ["A user with this email already exists."],
+    return fail("CONFLICT", t("errors.emailInUse"), {
+      email: [t("errors.emailInUse")],
     });
   }
 
@@ -104,11 +106,11 @@ export async function inviteUser(
     });
     if (error || !data.user) {
       const code = mapDbErrorCode(error);
-      if (code === "CONFLICT") return fail("CONFLICT", "A user with this email already exists.");
+      if (code === "CONFLICT") return fail("CONFLICT", t("errors.emailInUse"));
       console.warn(`[users] invite email failed: ${error?.code ?? error?.status ?? "unknown"}`);
       return fail(
         "UNKNOWN",
-        "The invitation email could not be sent. Email delivery may not be configured: use “Copy invite link” or “Temporary password” instead.",
+        t("errors.inviteEmailFailed"),
       );
     }
     userId = data.user.id;
@@ -120,9 +122,9 @@ export async function inviteUser(
     });
     if (error || !data.user || !data.properties?.hashed_token) {
       const code = mapDbErrorCode(error);
-      if (code === "CONFLICT") return fail("CONFLICT", "A user with this email already exists.");
+      if (code === "CONFLICT") return fail("CONFLICT", t("errors.emailInUse"));
       console.warn(`[users] invite link failed: ${error?.code ?? error?.status ?? "unknown"}`);
-      return fail("UNKNOWN", "Could not create the invitation. Try again.");
+      return fail("UNKNOWN", t("errors.inviteFailed"));
     }
     userId = data.user.id;
     const params = new URLSearchParams({
@@ -157,14 +159,15 @@ export async function createUserWithPassword(
 ): Promise<ActionResult<{ userId: string }>> {
   const auth = await authorizeAction("users.manage");
   if (!auth.ok) return auth;
+  const t = await getT("settings", auth.staff.locale);
   const parsed = createUserWithPasswordSchema.safeParse(input);
-  if (!parsed.success) return validationFailure(parsed.error);
+  if (!parsed.success) return validationFailure(parsed.error, t("errors.correctFields"));
   const { email, fullName, role, temporaryPassword } = parsed.data;
 
   const supabase = await createClient();
   if (await emailInUse(supabase, email)) {
-    return fail("CONFLICT", "A user with this email already exists.", {
-      email: ["A user with this email already exists."],
+    return fail("CONFLICT", t("errors.emailInUse"), {
+      email: [t("errors.emailInUse")],
     });
   }
 
@@ -179,14 +182,14 @@ export async function createUserWithPassword(
   });
   if (error || !data.user) {
     const code = mapDbErrorCode(error);
-    if (code === "CONFLICT") return fail("CONFLICT", "A user with this email already exists.");
+    if (code === "CONFLICT") return fail("CONFLICT", t("errors.emailInUse"));
     if (error?.code === "weak_password") {
-      return fail("VALIDATION", "The temporary password is too weak.", {
-        temporaryPassword: ["The temporary password is too weak."],
+      return fail("VALIDATION", t("errors.temporaryPasswordWeak"), {
+        temporaryPassword: [t("errors.temporaryPasswordWeak")],
       });
     }
     console.warn(`[users] create user failed: ${error?.code ?? error?.status ?? "unknown"}`);
-    return fail("UNKNOWN", "Could not create the user. Try again.");
+    return fail("UNKNOWN", t("errors.createUserFailed"));
   }
 
   const activated = await activateProfile(admin, data.user.id, role, fullName);
@@ -205,12 +208,13 @@ export async function createUserWithPassword(
 export async function changeUserRole(input: ChangeRoleInput): Promise<ActionResult> {
   const auth = await authorizeAction("users.manage");
   if (!auth.ok) return auth;
+  const t = await getT("settings", auth.staff.locale);
   const parsed = changeRoleSchema.safeParse(input);
-  if (!parsed.success) return validationFailure(parsed.error);
+  if (!parsed.success) return validationFailure(parsed.error, t("errors.correctFields"));
   const { userId, role } = parsed.data;
 
   if (userId === auth.staff.userId) {
-    return fail("RULE", "You can't change your own role. Ask another admin.");
+    return fail("RULE", t("errors.ownRole"));
   }
 
   const supabase = await createClient();
@@ -220,19 +224,19 @@ export async function changeUserRole(input: ChangeRoleInput): Promise<ActionResu
     .eq("id", userId)
     .maybeSingle();
   if (targetError) return dbFailure(targetError);
-  if (!target) return fail("NOT_FOUND", "User not found.");
+  if (!target) return fail("NOT_FOUND", t("errors.userNotFound"));
   if (target.role === role) return ok();
 
   if (target.role === "admin" && target.is_active === true) {
     const others = await otherActiveAdmins(supabase, userId);
-    if (others === null) return fail("UNKNOWN", "Could not verify the remaining admins. Try again.");
-    if (others === 0) return fail("RULE", "This is the last active admin. Promote another admin first.");
+    if (others === null) return fail("UNKNOWN", t("errors.verifyAdminsFailed"));
+    if (others === 0) return fail("RULE", t("errors.lastAdminRole"));
   }
 
   // User-scoped client: RLS + app.guard_profile_update + audit trigger record the actor.
   const { data: updated, error } = await supabase.from("profiles").update({ role }).eq("id", userId).select("id");
   if (error) return dbFailure(error);
-  if (!updated?.length) return fail("FORBIDDEN", "You don't have permission to change this user's role.");
+  if (!updated?.length) return fail("FORBIDDEN", t("errors.roleForbidden"));
 
   // Keep Auth app_metadata in sync (informational; the profile row is the source of truth).
   const admin = createAdminClient();
@@ -257,12 +261,13 @@ export async function changeUserRole(input: ChangeRoleInput): Promise<ActionResu
 export async function setUserActive(input: SetUserActiveInput): Promise<ActionResult> {
   const auth = await authorizeAction("users.manage");
   if (!auth.ok) return auth;
+  const t = await getT("settings", auth.staff.locale);
   const parsed = setUserActiveSchema.safeParse(input);
-  if (!parsed.success) return validationFailure(parsed.error);
+  if (!parsed.success) return validationFailure(parsed.error, t("errors.correctFields"));
   const { userId, active } = parsed.data;
 
   if (userId === auth.staff.userId && !active) {
-    return fail("RULE", "You can't deactivate your own account.");
+    return fail("RULE", t("errors.ownDeactivate"));
   }
 
   const supabase = await createClient();
@@ -272,13 +277,13 @@ export async function setUserActive(input: SetUserActiveInput): Promise<ActionRe
     .eq("id", userId)
     .maybeSingle();
   if (targetError) return dbFailure(targetError);
-  if (!target) return fail("NOT_FOUND", "User not found.");
+  if (!target) return fail("NOT_FOUND", t("errors.userNotFound"));
   if (target.is_active === active) return ok();
 
   if (!active && target.role === "admin") {
     const others = await otherActiveAdmins(supabase, userId);
-    if (others === null) return fail("UNKNOWN", "Could not verify the remaining admins. Try again.");
-    if (others === 0) return fail("RULE", "This is the last active admin and can't be deactivated.");
+    if (others === null) return fail("UNKNOWN", t("errors.verifyAdminsFailed"));
+    if (others === 0) return fail("RULE", t("errors.lastAdminDeactivate"));
   }
 
   const admin = createAdminClient();
@@ -293,7 +298,7 @@ export async function setUserActive(input: SetUserActiveInput): Promise<ActionRe
       .eq("id", userId)
       .select("id");
     if (error) return dbFailure(error);
-    if (!updated?.length) return fail("FORBIDDEN", "You don't have permission to reactivate this user.");
+    if (!updated?.length) return fail("FORBIDDEN", t("errors.reactivateForbidden"));
   } else {
     // Profile first: RLS cuts data access immediately, even for still-valid JWTs.
     const { data: updated, error } = await supabase
@@ -302,7 +307,7 @@ export async function setUserActive(input: SetUserActiveInput): Promise<ActionRe
       .eq("id", userId)
       .select("id");
     if (error) return dbFailure(error);
-    if (!updated?.length) return fail("FORBIDDEN", "You don't have permission to deactivate this user.");
+    if (!updated?.length) return fail("FORBIDDEN", t("errors.deactivateForbidden"));
     // Then ban in Auth: blocks new sign-ins and token refreshes (revokes sessions).
     const { error: banError } = await admin.auth.admin.updateUserById(userId, {
       ban_duration: BAN_FOREVER,
@@ -311,7 +316,7 @@ export async function setUserActive(input: SetUserActiveInput): Promise<ActionRe
       console.warn(`[users] deactivated profile but ban failed: ${banError.code ?? banError.status}`);
       return fail(
         "UNKNOWN",
-        "The user was deactivated and has no data access, but their sign-in could not be blocked. Try again.",
+        t("errors.banFailed"),
       );
     }
   }

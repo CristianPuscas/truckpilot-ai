@@ -3,10 +3,12 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { writeLocaleCookie } from "@/i18n/cookie";
+import { getT } from "@/i18n/server";
 import { logAuditEvent } from "@/lib/auth/audit";
 import { mustChangePasswordFromClaims } from "@/lib/auth/claims";
-import { clientIpFromHeaders, LOGIN_THROTTLED_MESSAGE } from "@/lib/auth/security-policy";
-import { TEMPORARY_PASSWORD_PATH } from "@/lib/auth/session";
+import { clientIpFromHeaders } from "@/lib/auth/security-policy";
+import { getCurrentStaff, TEMPORARY_PASSWORD_PATH } from "@/lib/auth/session";
 import { createClient, type ServerSupabaseClient } from "@/lib/supabase/server";
 import { fail, ok, validationFailure, type ActionResult } from "@/lib/utils/action-result";
 import { safeRedirectPath } from "@/lib/utils/safe-redirect";
@@ -22,10 +24,6 @@ import { appUrl } from "@/server/env";
 import { loginRetryAfterSeconds, recordLoginAttempt } from "@/server/services/login-throttle";
 import { clearMustChangePassword } from "@/server/services/temporary-password";
 
-const INACTIVE_MESSAGE =
-  "This account is deactivated or has no access to TruckPilot AI. Contact your administrator.";
-const INVALID_CREDENTIALS_MESSAGE = "Incorrect email or password.";
-
 /**
  * Password sign-in. On success redirects (throws) to the sanitized `next`
  * path; on failure returns an ActionResult error.
@@ -35,40 +33,44 @@ const INVALID_CREDENTIALS_MESSAGE = "Incorrect email or password.";
  * message whether or not the account exists.
  */
 export async function signIn(input: LoginInput): Promise<ActionResult> {
+  const t = await getT("auth");
   const parsed = loginSchema.safeParse(input);
-  if (!parsed.success) return validationFailure(parsed.error);
+  if (!parsed.success) return validationFailure(parsed.error, t("errors.correctFields"));
   const { email, password, next } = parsed.data;
 
   const ip = clientIpFromHeaders(await headers());
-  if ((await loginRetryAfterSeconds(email, ip)) > 0) return fail("RULE", LOGIN_THROTTLED_MESSAGE);
+  if ((await loginRetryAfterSeconds(email, ip)) > 0) return fail("RULE", t("errors.throttled"));
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error || !data.user) {
-    if (error?.code === "user_banned") return fail("FORBIDDEN", INACTIVE_MESSAGE);
-    if (error && error.status === 429) return fail("RULE", LOGIN_THROTTLED_MESSAGE);
+    if (error?.code === "user_banned") return fail("FORBIDDEN", t("errors.inactive"));
+    if (error && error.status === 429) return fail("RULE", t("errors.throttled"));
     if (!error || error.status === 400 || ["invalid_credentials", "email_not_confirmed"].includes(error.code ?? "")) {
       await recordLoginAttempt(email, ip, false);
     }
     if (error && error.code && !["invalid_credentials", "email_not_confirmed"].includes(error.code)) {
       console.warn(`[auth] sign-in failed: ${error.code}`);
     }
-    return fail("VALIDATION", INVALID_CREDENTIALS_MESSAGE);
+    return fail("VALIDATION", t("errors.invalidCredentials"));
   }
 
   await recordLoginAttempt(email, ip, true);
   const userId = data.user.id;
   const { data: profile } = await supabase
     .from("profiles")
-    .select("id, is_active, role")
+    .select("id, is_active, role, locale")
     .eq("id", userId)
     .maybeSingle();
 
   if (!profile || profile.is_active !== true) {
     await supabase.auth.signOut();
-    return fail("FORBIDDEN", INACTIVE_MESSAGE);
+    return fail("FORBIDDEN", t("errors.inactive"));
   }
+
+  // The profile's language wins from now on; the cookie carries it to the sign-in pages.
+  await writeLocaleCookie(profile.locale);
 
   await logAuditEvent(supabase, "auth.sign_in", {
     table: "profiles",
@@ -104,6 +106,9 @@ async function clearTemporaryPasswordFlag(
 
 /** Signs the current user out and returns to the login page. */
 export async function signOut(): Promise<void> {
+  // Keep the user's language for the sign-in page they land on.
+  const staff = await getCurrentStaff();
+  if (staff) await writeLocaleCookie(staff.locale);
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (data?.claims?.sub) {
@@ -119,7 +124,7 @@ export async function signOut(): Promise<void> {
  */
 export async function requestPasswordReset(input: ForgotPasswordInput): Promise<ActionResult> {
   const parsed = forgotPasswordSchema.safeParse(input);
-  if (!parsed.success) return validationFailure(parsed.error);
+  if (!parsed.success) return validationFailure(parsed.error, (await getT("auth"))("errors.correctFields"));
 
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
@@ -137,30 +142,31 @@ export async function requestPasswordReset(input: ForgotPasswordInput): Promise<
  * or after signing in with a temporary password). Redirects to the dashboard.
  */
 export async function setPassword(input: SetPasswordInput): Promise<ActionResult> {
+  const t = await getT("auth");
   const parsed = setPasswordSchema.safeParse(input);
-  if (!parsed.success) return validationFailure(parsed.error);
+  if (!parsed.success) return validationFailure(parsed.error, t("errors.correctFields"));
 
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
   const userId = claimsData?.claims?.sub;
   if (!userId) {
-    return fail("FORBIDDEN", "Your link has expired. Request a new password reset link.");
+    return fail("FORBIDDEN", t("errors.linkExpired"));
   }
 
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) {
     if (error.code === "same_password") {
-      return fail("VALIDATION", "Choose a password different from your current one.", {
-        password: ["Choose a password different from your current one."],
+      return fail("VALIDATION", t("errors.samePassword"), {
+        password: [t("errors.samePassword")],
       });
     }
     if (error.code === "weak_password") {
-      return fail("VALIDATION", "This password is too weak. Choose a longer, less common password.", {
-        password: ["This password is too weak."],
+      return fail("VALIDATION", t("errors.weakPasswordLong"), {
+        password: [t("errors.weakPassword")],
       });
     }
     console.warn(`[auth] set password failed: ${error.code ?? error.status}`);
-    return fail("UNKNOWN", "Could not update your password. Try again or request a new link.");
+    return fail("UNKNOWN", t("errors.setPasswordFailed"));
   }
 
   await logAuditEvent(supabase, "auth.password_set", { table: "profiles", recordId: userId });
@@ -168,7 +174,7 @@ export async function setPassword(input: SetPasswordInput): Promise<ActionResult
   if (mustChangePasswordFromClaims(claimsData?.claims)) {
     const cleared = await clearTemporaryPasswordFlag(supabase, userId);
     if (!cleared) {
-      return fail("UNKNOWN", "Your password was changed, but we couldn't finish signing you in. Try again.");
+      return fail("UNKNOWN", t("errors.finishSignInFailed"));
     }
   }
 

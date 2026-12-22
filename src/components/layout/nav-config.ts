@@ -24,6 +24,9 @@ import { APP_ROLES, type AppRole } from "@/lib/auth/roles";
  */
 
 export type NavItem = {
+  /** i18n key: nav `items.<key>.title` / `items.<key>.description` (docs/I18N.md). */
+  key: string;
+  /** English title (fallback, tests, metadata). The UI shows the translated one. */
   title: string;
   href: string;
   icon: LucideIcon;
@@ -35,13 +38,16 @@ export type NavItem = {
   description: string;
 };
 
-export type NavGroup = { label: string; items: NavItem[] };
+/** `key`: nav `groups.<key>`; `label`: English fallback. */
+export type NavGroup = { key: string; label: string; items: NavItem[] };
 
 export const NAV_GROUPS: NavGroup[] = [
   {
+    key: "operations",
     label: "Operations",
     items: [
       {
+        key: "dashboard",
         title: "Dashboard",
         href: "/dashboard",
         icon: LayoutDashboard,
@@ -49,6 +55,7 @@ export const NAV_GROUPS: NavGroup[] = [
         description: "Fleet status, loads and compliance at a glance.",
       },
       {
+        key: "drivers",
         title: "Drivers",
         href: "/drivers",
         icon: Users,
@@ -56,6 +63,7 @@ export const NAV_GROUPS: NavGroup[] = [
         description: "Driver records, CDL details, assignments and availability.",
       },
       {
+        key: "fleet",
         title: "Fleet",
         href: "/trucks",
         icon: Truck,
@@ -63,6 +71,7 @@ export const NAV_GROUPS: NavGroup[] = [
         description: "Trucks and trailers, equipment status and assignments.",
       },
       {
+        key: "loads",
         title: "Dispatch / Loads",
         href: "/loads",
         icon: Route,
@@ -72,9 +81,11 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    key: "compliance",
     label: "Compliance",
     items: [
       {
+        key: "hos",
         title: "Hours of Service",
         href: "/hos",
         icon: Clock,
@@ -82,6 +93,7 @@ export const NAV_GROUPS: NavGroup[] = [
         description: "Duty-status logs, ELD-style timeline and remaining hours.",
       },
       {
+        key: "cycle",
         title: "Cycle Calculator",
         href: "/cycle",
         icon: CalendarRange,
@@ -89,6 +101,7 @@ export const NAV_GROUPS: NavGroup[] = [
         description: "60/7 and 70/8 recap, projected availability and 34-hour restarts.",
       },
       {
+        key: "documents",
         title: "Documents",
         href: "/documents",
         icon: FileText,
@@ -96,6 +109,7 @@ export const NAV_GROUPS: NavGroup[] = [
         description: "BOLs, PODs, rate confirmations, CDLs and expiration alerts.",
       },
       {
+        key: "safety",
         title: "Safety & Compliance",
         href: "/safety",
         icon: ShieldCheck,
@@ -106,9 +120,11 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    key: "insights",
     label: "Insights",
     items: [
       {
+        key: "reports",
         title: "Reports",
         href: "/reports",
         icon: BarChart3,
@@ -117,6 +133,7 @@ export const NAV_GROUPS: NavGroup[] = [
         description: "Driver activity, load performance, revenue and compliance reports.",
       },
       {
+        key: "assistant",
         title: "AI Assistant",
         href: "/assistant",
         icon: Sparkles,
@@ -127,9 +144,11 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    key: "admin",
     label: "Admin",
     items: [
       {
+        key: "settings",
         title: "Settings",
         href: "/settings",
         icon: Settings,
@@ -150,6 +169,7 @@ export function canSeeNavItem(role: AppRole | null | undefined, item: NavItem): 
 /** Groups with only the items `role` may see; empty groups are dropped. */
 export function navForRole(role: AppRole | null | undefined): NavGroup[] {
   return NAV_GROUPS.map((g) => ({
+    key: g.key,
     label: g.label,
     items: g.items.filter((i) => canSeeNavItem(role, i)),
   })).filter((g) => g.items.length > 0);

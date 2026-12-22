@@ -7,6 +7,8 @@ import { withScope } from "@/components/dashboard/scope-href";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { formatDurationClock } from "@/domain/format";
+import { useT } from "@/i18n/client";
+import { statusLabel } from "@/i18n/status";
 import { getStatusStyle, TONE_HEX } from "@/lib/utils/status-styles";
 
 export type ActivityCounts = Record<
@@ -17,12 +19,9 @@ export type ActivityCounts = Record<
 // Order keeps green (driving) and amber (on duty) apart for CVD separation.
 const ORDER = ["driving", "sleeper", "on_duty", "on_break", "off_duty", "no_data"] as const;
 
-const config = Object.fromEntries(
-  ORDER.map((k) => [
-    k,
-    { label: getStatusStyle("activity", k).label, color: TONE_HEX[getStatusStyle("activity", k).tone] },
-  ]),
-) satisfies ChartConfig;
+const COLORS = Object.fromEntries(
+  ORDER.map((k) => [k, TONE_HEX[getStatusStyle("activity", k).tone]]),
+) as Record<(typeof ORDER)[number], string>;
 
 /** Donut of `activity_state` for active drivers (from `v_driver_current_status`). */
 export function DriverStatusDonut({
@@ -35,6 +34,11 @@ export function DriverStatusDonut({
   /** Effective dashboard scope; links reproduce exactly the counted set. */
   scope: "all" | "mine";
 }) {
+  const t = useT("dashboard");
+  const common = useT("common");
+  const config = Object.fromEntries(
+    ORDER.map((k) => [k, { label: statusLabel(common, "activity", k), color: COLORS[k] }]),
+  ) satisfies ChartConfig;
   const data = ORDER.map((k) => ({ state: k, value: counts[k], fill: `var(--color-${k})` })).filter(
     (d) => d.value > 0,
   );
@@ -65,7 +69,7 @@ export function DriverStatusDonut({
         </ChartContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-2xl leading-none font-semibold tabular-nums">{total}</span>
-          <span className="mt-1 text-[11px] text-muted-foreground">active</span>
+          <span className="mt-1 text-[11px] text-muted-foreground">{t("driverStatus.active")}</span>
         </div>
       </div>
       <ul className="grid w-full grid-cols-2 gap-x-4 gap-y-1.5 text-[13px] sm:grid-cols-1 lg:grid-cols-2 2xl:grid-cols-1">
@@ -76,7 +80,9 @@ export function DriverStatusDonut({
               className="flex min-w-0 items-center gap-2 text-muted-foreground hover:text-foreground"
             >
               <span aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ background: config[k].color }} />
-              <span className="truncate">{config[k].label}</span>
+              <span className="truncate" title={config[k].label}>
+                {config[k].label}
+              </span>
             </Link>
             <span className="font-medium tabular-nums">{counts[k]}</span>
           </li>
@@ -87,9 +93,9 @@ export function DriverStatusDonut({
 }
 
 const AVAILABILITY = [
-  { key: "available", label: "Available", className: "bg-green-600" },
-  { key: "on_load", label: "On load", className: "bg-blue-600" },
-  { key: "unavailable", label: "Unavailable", className: "bg-amber-500" },
+  { key: "available", className: "bg-green-600" },
+  { key: "on_load", className: "bg-blue-600" },
+  { key: "unavailable", className: "bg-amber-500" },
 ] as const;
 
 /** Availability split of active drivers (`v_driver_current_status.availability`). */
@@ -101,12 +107,14 @@ export function DriverAvailabilityBar({
   /** Effective dashboard scope; links reproduce exactly the counted set. */
   scope: "all" | "mine";
 }) {
+  const t = useT("dashboard");
+  const common = useT("common");
   const total = counts.available + counts.on_load + counts.unavailable;
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between text-xs">
-        <span className="font-medium text-foreground">Availability</span>
-        <span className="text-muted-foreground tabular-nums">{total} active</span>
+        <span className="font-medium text-foreground">{t("driverStatus.availability")}</span>
+        <span className="text-muted-foreground tabular-nums">{t("driverStatus.activeCount", { count: total })}</span>
       </div>
       <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-muted" aria-hidden>
         {AVAILABILITY.map((a) =>
@@ -128,7 +136,9 @@ export function DriverAvailabilityBar({
             >
               <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
                 <span aria-hidden className={`size-2 shrink-0 rounded-[3px] ${a.className}`} />
-                <span className="truncate">{a.label}</span>
+                <span className="truncate" title={statusLabel(common, "availability", a.key)}>
+                  {statusLabel(common, "availability", a.key)}
+                </span>
               </span>
               <span className="text-base font-semibold tabular-nums">{counts[a.key]}</span>
             </Link>
@@ -159,17 +169,18 @@ const DRIVE_TONE: Record<string, string> = {
 };
 
 export function DriverStatusTable({ rows }: { rows: DriverStatusTableRow[] }) {
+  const t = useT("dashboard");
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-[13px]">
         <thead>
           <tr className="border-b text-left text-xs text-muted-foreground">
-            <th className="py-2 pr-3 font-medium">Driver</th>
-            <th className="py-2 pr-3 font-medium">Status</th>
-            <th className="py-2 pr-3 font-medium">Since</th>
-            <th className="py-2 pr-3 font-medium">Load</th>
-            <th className="py-2 text-right font-medium" title="Drive time remaining from the current HOS engine snapshot">
-              Drive left
+            <th className="py-2 pr-3 font-medium">{t("driversNow.driver")}</th>
+            <th className="py-2 pr-3 font-medium">{t("driversNow.status")}</th>
+            <th className="py-2 pr-3 font-medium">{t("driversNow.since")}</th>
+            <th className="py-2 pr-3 font-medium">{t("driversNow.load")}</th>
+            <th className="py-2 text-right font-medium whitespace-nowrap" title={t("driversNow.driveLeftTitle")}>
+              {t("driversNow.driveLeft")}
             </th>
           </tr>
         </thead>
@@ -190,7 +201,7 @@ export function DriverStatusTable({ rows }: { rows: DriverStatusTableRow[] }) {
                 {r.activeLoadNumber ?? <span className="text-muted-foreground">—</span>}
               </td>
               {r.driveRemainingMin == null ? (
-                <td className="py-2 text-right text-xs text-muted-foreground" title="No current HOS snapshot">
+                <td className="py-2 text-right text-xs text-muted-foreground" title={t("driversNow.noSnapshot")}>
                   —
                 </td>
               ) : (

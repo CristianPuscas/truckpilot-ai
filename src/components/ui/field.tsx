@@ -1,6 +1,8 @@
 "use client"
 
 import { useMemo } from "react"
+
+import { useMessageTranslator } from "@/i18n/client"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
@@ -181,9 +183,11 @@ function FieldError({
 }: React.ComponentProps<"div"> & {
   errors?: Array<{ message?: string } | undefined>
 }) {
+  // Validation messages may be i18n tokens (src/i18n/translator.ts `msgToken`).
+  const tm = useMessageTranslator()
   const content = useMemo(() => {
     if (children) {
-      return children
+      return typeof children === "string" ? tm(children) : children
     }
 
     if (!errors?.length) {
@@ -195,18 +199,18 @@ function FieldError({
     ]
 
     if (uniqueErrors?.length == 1) {
-      return uniqueErrors[0]?.message
+      return tm(uniqueErrors[0]?.message)
     }
 
     return (
       <ul className="ml-4 flex list-disc flex-col gap-1">
         {uniqueErrors.map(
           (error, index) =>
-            error?.message && <li key={index}>{error.message}</li>
+            error?.message && <li key={index}>{tm(error.message)}</li>
         )}
       </ul>
     )
-  }, [children, errors])
+  }, [children, errors, tm])
 
   if (!content) {
     return null

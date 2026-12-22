@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { getT } from "@/i18n/server";
 import { authorizeAction } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, validationFailure, type ActionResult } from "@/lib/utils/action-result";
@@ -12,8 +13,9 @@ import { companySettingsSchema, type CompanySettingsInput } from "@/lib/validati
 export async function updateCompanySettings(input: CompanySettingsInput): Promise<ActionResult> {
   const auth = await authorizeAction("settings.manage");
   if (!auth.ok) return auth;
+  const t = await getT("settings", auth.staff.locale);
   const parsed = companySettingsSchema.safeParse(input);
-  if (!parsed.success) return validationFailure(parsed.error);
+  if (!parsed.success) return validationFailure(parsed.error, t("errors.correctFields"));
   const v = parsed.data;
 
   const supabase = await createClient();
@@ -46,7 +48,7 @@ export async function updateCompanySettings(input: CompanySettingsInput): Promis
     .select("id");
   if (error) return dbFailure(error);
   // RLS silently filters UPDATEs to zero rows when not permitted.
-  if (!data || data.length === 0) return fail("FORBIDDEN", "You don't have permission to change company settings.");
+  if (!data || data.length === 0) return fail("FORBIDDEN", t("errors.companyForbidden"));
 
   // Company name and HOS settings are used across the app (sidebar, HOS views).
   revalidatePath("/", "layout");

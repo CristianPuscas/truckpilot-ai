@@ -3,17 +3,20 @@ import Link from "next/link";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
+import { Msg } from "@/i18n/client";
 
 export default function NotFound() {
   return (
     <EmptyState
       variant="card"
       icon={Compass}
-      title="Page not found"
-      description="The page or record you're looking for doesn't exist, or it was removed."
+      title={<Msg ns="errors" k="notFound.title" />}
+      description={<Msg ns="errors" k="notFound.description" />}
       action={
         <Button asChild variant="outline" size="sm">
-          <Link href="/dashboard">Back to dashboard</Link>
+          <Link href="/dashboard">
+            <Msg ns="errors" k="backToDashboard" />
+          </Link>
         </Button>
       }
       className="mt-6"

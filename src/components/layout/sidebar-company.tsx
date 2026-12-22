@@ -1,15 +1,17 @@
 import { Building2 } from "lucide-react";
 
 import { DemoDataPill } from "@/components/shared/demo-data-banner";
+import { getT } from "@/i18n/server";
 
 /** Sidebar footer: company name, plus a "Demo data" pill on seeded databases (§6.5). */
-export function SidebarCompany({
+export async function SidebarCompany({
   companyName,
   isDemo,
 }: {
   companyName: string | null;
   isDemo: boolean;
 }) {
+  const t = await getT("common");
   return (
     <div className="flex items-center gap-2.5 rounded-md px-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
       <span
@@ -20,12 +22,12 @@ export function SidebarCompany({
       </span>
       <div className="flex min-w-0 flex-col gap-1 group-data-[collapsible=icon]:hidden">
         <span className="truncate text-xs font-medium text-sidebar-foreground">
-          {companyName ?? "Company"}
+          {companyName ?? t("shell.company")}
         </span>
         {isDemo ? (
-          <DemoDataPill className="w-fit" />
+          <DemoDataPill className="w-fit" label={t("demo.pill")} />
         ) : (
-          <span className="text-[10px] text-sidebar-muted">Internal system</span>
+          <span className="text-[10px] text-sidebar-muted">{t("shell.internalSystem")}</span>
         )}
       </div>
     </div>

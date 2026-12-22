@@ -1,12 +1,12 @@
 import "server-only";
 
-/** Formats an ISO timestamp for settings tables, in the company timezone. */
-export function formatTimestamp(iso: string | null, timeZone: string): string | null {
+/** Formats an ISO timestamp for settings tables, in the company timezone and `locale` (BCP 47). */
+export function formatTimestamp(iso: string | null, timeZone: string, locale = "en-US"): string | null {
   if (!iso) return null;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
   try {
-    return new Intl.DateTimeFormat("en-US", {
+    return new Intl.DateTimeFormat(locale, {
       timeZone,
       month: "short",
       day: "numeric",
@@ -19,10 +19,10 @@ export function formatTimestamp(iso: string | null, timeZone: string): string | 
   }
 }
 
-export function formatDate(iso: string, timeZone: string): string {
+export function formatDate(iso: string, timeZone: string, locale = "en-US"): string {
   const date = new Date(iso);
   try {
-    return new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric", year: "numeric" }).format(date);
+    return new Intl.DateTimeFormat(locale, { timeZone, month: "short", day: "numeric", year: "numeric" }).format(date);
   } catch {
     return iso.slice(0, 10);
   }

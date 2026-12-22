@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/i18n/client";
 import type { ActionResult } from "@/lib/utils/action-result";
 
 export type ImportantNotificationView = {
@@ -30,13 +31,14 @@ export function ImportantNotifications({
 }) {
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [, startTransition] = useTransition();
+  const t = useT("dashboard");
 
   if (items.length === 0) {
     return (
       <EmptyState
         icon={BellRing}
-        title="No unread alerts"
-        description="Warnings and critical notifications addressed to you will appear here."
+        title={t("notifications.emptyTitle")}
+        description={t("notifications.emptyDescription")}
       />
     );
   }
@@ -63,8 +65,8 @@ export function ImportantNotifications({
             variant="ghost"
             size="icon-sm"
             className="shrink-0 text-muted-foreground"
-            aria-label={`Mark "${n.title}" as read`}
-            title="Mark as read"
+            aria-label={t("notifications.markReadLabel", { title: n.title })}
+            title={t("notifications.markRead")}
             disabled={pendingId === n.id}
             onClick={() => {
               setPendingId(n.id);

@@ -14,18 +14,19 @@ import {
   CommandSeparator,
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
-/** The usual US home-terminal zones, shown first. */
+/** The usual US home-terminal zones, shown first (labels: settings `timezone.zones.<key>`). */
 const COMMON_US = [
-  { id: "America/New_York", label: "Eastern" },
-  { id: "America/Chicago", label: "Central" },
-  { id: "America/Denver", label: "Mountain" },
-  { id: "America/Phoenix", label: "Arizona (no DST)" },
-  { id: "America/Los_Angeles", label: "Pacific" },
-  { id: "America/Anchorage", label: "Alaska" },
-  { id: "Pacific/Honolulu", label: "Hawaii" },
-];
+  { id: "America/New_York", key: "eastern" },
+  { id: "America/Chicago", key: "central" },
+  { id: "America/Denver", key: "mountain" },
+  { id: "America/Phoenix", key: "arizona" },
+  { id: "America/Los_Angeles", key: "pacific" },
+  { id: "America/Anchorage", key: "alaska" },
+  { id: "Pacific/Honolulu", key: "hawaii" },
+] as const;
 
 function offsetLabel(tz: string): string {
   try {
@@ -54,6 +55,7 @@ export function TimezoneCombobox({
   invalid?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const t = useT("settings");
 
   const groups = useMemo(() => {
     const byRegion = new Map<string, string[]>();
@@ -91,7 +93,7 @@ export function TimezoneCombobox({
         >
           <span className="flex min-w-0 items-center gap-2">
             <Globe className="text-muted-foreground" aria-hidden />
-            <span className="truncate">{value || "Select a timezone"}</span>
+            <span className="truncate">{value || t("timezone.placeholder")}</span>
             {offset ? <span className="text-xs text-muted-foreground tabular-nums">{offset}</span> : null}
           </span>
           <ChevronsUpDown className="text-muted-foreground" aria-hidden />
@@ -99,15 +101,19 @@ export function TimezoneCombobox({
       </PopoverTrigger>
       <PopoverContent className="w-(--radix-popover-trigger-width) min-w-72 p-0" align="start">
         <Command>
-          <CommandInput placeholder="Search timezones…" />
+          <CommandInput placeholder={t("timezone.search")} />
           <CommandList className="max-h-72">
-            <CommandEmpty>No timezone found.</CommandEmpty>
-            <CommandGroup heading="Common US timezones">
+            <CommandEmpty>{t("timezone.empty")}</CommandEmpty>
+            <CommandGroup heading={t("timezone.common")}>
               {COMMON_US.map((z) => (
-                <CommandItem key={`common-${z.id}`} value={`${z.id} ${z.label} us`} onSelect={() => select(z.id)}>
+                <CommandItem
+                  key={`common-${z.id}`}
+                  value={`${z.id} ${t(`timezone.zones.${z.key}`)} us`}
+                  onSelect={() => select(z.id)}
+                >
                   <Check className={cn(value === z.id ? "opacity-100" : "opacity-0")} aria-hidden />
                   <span className="flex-1">
-                    {z.label} <span className="text-muted-foreground">· {z.id}</span>
+                    {t(`timezone.zones.${z.key}`)} <span className="text-muted-foreground">· {z.id}</span>
                   </span>
                 </CommandItem>
               ))}

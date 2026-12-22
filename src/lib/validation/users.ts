@@ -3,9 +3,9 @@ import { z } from "zod";
 import { APP_ROLES } from "@/lib/auth/roles";
 
 import { passwordSchema } from "./auth";
-import { emailSchema, fullNameSchema, optionalPhoneSchema, uuidSchema } from "./common";
+import { emailSchema, fullNameSchema, optionalPhoneSchema, uuidSchema, v } from "./common";
 
-export const appRoleSchema = z.enum(APP_ROLES, { error: "Choose a role" });
+export const appRoleSchema = z.enum(APP_ROLES, { error: v("roleRequired") });
 
 export const inviteUserSchema = z.object({
   email: emailSchema,

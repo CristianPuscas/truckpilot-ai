@@ -14,6 +14,8 @@ import { UserMenu, UserMenuSkeleton } from "@/components/layout/user-menu";
 import { DemoDataBanner, isDemoCompanyName } from "@/components/shared/demo-data-banner";
 import { SilentErrorBoundary } from "@/components/shared/silent-error-boundary";
 import { SidebarInset } from "@/components/ui/sidebar";
+import { HtmlLang, I18nProvider } from "@/i18n/client";
+import { getI18nPayload } from "@/i18n/server";
 import { sessionIdleTimeoutMs } from "@/lib/auth/security-policy";
 import { getCurrentStaff } from "@/lib/auth/session";
 import { StaffProvider } from "@/lib/auth/staff-context";
@@ -77,6 +79,10 @@ async function AccountMenu() {
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <StaffProvider staffPromise={getCurrentStaff()}>
+      {/* Locale = profiles.locale → cookie → Accept-Language (docs/I18N.md). Not awaited:
+          the frame stays static; translated parts stream in behind their boundaries. */}
+      <I18nProvider value={getI18nPayload()}>
+      <HtmlLang />
       <IdleTimeout timeoutMs={sessionIdleTimeoutMs()} />
       <SidebarShell>
         <AppSidebar
@@ -114,6 +120,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </div>
         </SidebarInset>
       </SidebarShell>
+      </I18nProvider>
     </StaffProvider>
   );
 }

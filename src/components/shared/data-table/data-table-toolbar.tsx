@@ -9,6 +9,7 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 import { DataTableFacetedFilter, type FacetedFilterConfig } from "./data-table-faceted-filter";
@@ -27,13 +28,14 @@ type DataTableToolbarProps = {
 const SEARCH_DEBOUNCE_MS = 300;
 
 export function DataTableToolbar({
-  searchPlaceholder = "Search…",
+  searchPlaceholder,
   searchable = true,
   filters = [],
   actions,
   className,
 }: DataTableToolbarProps) {
   const { searchParams, update, isPending } = useTableUrl();
+  const t = useT("common");
   const urlQuery = searchParams.get("q") ?? "";
   const [query, setQuery] = useState(urlQuery);
   const lastPushed = useRef(urlQuery);
@@ -81,8 +83,8 @@ export function DataTableToolbar({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={searchPlaceholder}
-            aria-label="Search"
+            placeholder={searchPlaceholder ?? t("table.searchPlaceholder")}
+            aria-label={t("table.search")}
           />
         </InputGroup>
       ) : null}
@@ -91,7 +93,7 @@ export function DataTableToolbar({
       ))}
       {hasActive ? (
         <Button variant="ghost" size="sm" onClick={clearAll}>
-          Clear filters
+          {t("table.clearFilters")}
           <X aria-hidden />
         </Button>
       ) : null}

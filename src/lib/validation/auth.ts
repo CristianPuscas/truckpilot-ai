@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { emailSchema } from "./common";
+import { emailSchema, v } from "./common";
 
 /** Minimum password length (matches Supabase auth config, plan §3.7). */
 export const PASSWORD_MIN_LENGTH = 12;
@@ -8,15 +8,15 @@ export const PASSWORD_MIN_LENGTH = 12;
 export const PASSWORD_MAX_LENGTH = 72;
 
 export const passwordSchema = z
-  .string({ error: "Password is required" })
-  .min(PASSWORD_MIN_LENGTH, `Use at least ${PASSWORD_MIN_LENGTH} characters`)
-  .max(PASSWORD_MAX_LENGTH, `Use at most ${PASSWORD_MAX_LENGTH} characters`)
-  .refine((v) => v.trim().length === v.length, "Password cannot start or end with a space")
-  .refine((v) => /[A-Za-z]/.test(v) && /[^A-Za-z]/.test(v), "Mix letters with numbers or symbols");
+  .string({ error: v("passwordRequired") })
+  .min(PASSWORD_MIN_LENGTH, v("passwordMin", { min: PASSWORD_MIN_LENGTH }))
+  .max(PASSWORD_MAX_LENGTH, v("passwordMax", { max: PASSWORD_MAX_LENGTH }))
+  .refine((value) => value.trim().length === value.length, v("passwordSpaces"))
+  .refine((value) => /[A-Za-z]/.test(value) && /[^A-Za-z]/.test(value), v("passwordMix"));
 
 export const loginSchema = z.object({
   email: emailSchema,
-  password: z.string({ error: "Password is required" }).min(1, "Password is required").max(PASSWORD_MAX_LENGTH),
+  password: z.string({ error: v("passwordRequired") }).min(1, v("passwordRequired")).max(PASSWORD_MAX_LENGTH),
   next: z.string().max(2048).optional(),
 });
 export type LoginInput = z.input<typeof loginSchema>;
@@ -29,27 +29,27 @@ export type ForgotPasswordInput = z.input<typeof forgotPasswordSchema>;
 export const setPasswordSchema = z
   .object({
     password: passwordSchema,
-    confirmPassword: z.string().min(1, "Confirm your password"),
+    confirmPassword: z.string().min(1, v("confirmPassword")),
   })
-  .refine((v) => v.password === v.confirmPassword, {
+  .refine((value) => value.password === value.confirmPassword, {
     path: ["confirmPassword"],
-    error: "Passwords do not match",
+    error: v("passwordMismatch"),
   });
 export type SetPasswordInput = z.input<typeof setPasswordSchema>;
 
 export const changePasswordSchema = z
   .object({
-    currentPassword: z.string().min(1, "Enter your current password").max(PASSWORD_MAX_LENGTH),
+    currentPassword: z.string().min(1, v("currentPasswordRequired")).max(PASSWORD_MAX_LENGTH),
     password: passwordSchema,
-    confirmPassword: z.string().min(1, "Confirm your new password"),
+    confirmPassword: z.string().min(1, v("confirmNewPassword")),
   })
-  .refine((v) => v.password === v.confirmPassword, {
+  .refine((value) => value.password === value.confirmPassword, {
     path: ["confirmPassword"],
-    error: "Passwords do not match",
+    error: v("passwordMismatch"),
   })
-  .refine((v) => v.password !== v.currentPassword, {
+  .refine((value) => value.password !== value.currentPassword, {
     path: ["password"],
-    error: "Choose a password different from your current one",
+    error: v("passwordSameAsCurrent"),
   });
 export type ChangePasswordInput = z.input<typeof changePasswordSchema>;
 

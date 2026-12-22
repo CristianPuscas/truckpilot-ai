@@ -2,13 +2,37 @@
 
 import { catchError, type ErrorInfo } from "next/error";
 
+import { useT } from "@/i18n/client";
+
 import { ErrorState } from "./error-state";
 
 type SectionErrorProps = {
-  /** What failed, e.g. "fleet activity". */
+  /**
+   * What failed: a translated string, or a message token so a static parent needn't know
+   * the locale: `msgToken("dashboard", "sections.fleetActivity")`.
+   */
   section: string;
   className?: string;
 };
+
+function SectionErrorState({
+  section,
+  className,
+  digest,
+  retry,
+}: SectionErrorProps & { digest?: string; retry: () => void }) {
+  const t = useT("common");
+  return (
+    <ErrorState
+      variant="card"
+      className={className ?? "h-full"}
+      title={t("errorState.sectionTitle", { section: t.message(section) })}
+      description={t("errorState.sectionDescription")}
+      digest={digest}
+      onRetry={retry}
+    />
+  );
+}
 
 function SectionErrorFallback(
   { section, className }: SectionErrorProps,
@@ -18,16 +42,7 @@ function SectionErrorFallback(
     error instanceof Error && "digest" in error && typeof error.digest === "string"
       ? error.digest
       : undefined;
-  return (
-    <ErrorState
-      variant="card"
-      className={className ?? "h-full"}
-      title={`Couldn't load ${section}`}
-      description="The rest of the page is unaffected. Try again in a moment."
-      digest={digest}
-      onRetry={retry}
-    />
-  );
+  return <SectionErrorState section={section} className={className} digest={digest} retry={retry} />;
 }
 
 /**

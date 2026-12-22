@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { canAccessPath } from "@/components/layout/nav-config";
+import { isLocale, LOCALE_COOKIE, resolveLocale } from "@/i18n/config";
 import { appRoleFromClaims } from "@/lib/auth/claims";
 import { ACTIVITY_COOKIE, decideIdle, sessionIdleTimeoutMs } from "@/lib/auth/security-policy";
 import { getPublicEnv } from "@/lib/utils/env";
@@ -21,6 +22,14 @@ import type { Database } from "./database.types";
  * already streamed.
  */
 export const FORBIDDEN_REWRITE_PATH = "/access-denied";
+
+/**
+ * Sign-in pages are prerendered once per language under this internal prefix
+ * (src/app/(auth)/localized/[locale]/…) so they work without JavaScript; the Proxy
+ * rewrites `/login` → `/localized/<locale>/login` with the URL unchanged.
+ */
+export const LOCALIZED_AUTH_PREFIX = "/localized";
+const LOCALIZED_AUTH_PAGES = ["/login", "/forgot-password", "/set-password"];
 
 /** Paths reachable without a session. */
 const PUBLIC_PATHS = ["/login", "/forgot-password", "/set-password", "/auth/confirm", "/auth/signout"];
@@ -103,6 +112,14 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   // API routes enforce auth themselves (JSON 401), never an HTML redirect.
   if (pathname.startsWith("/api/")) return response;
 
+  // The internal per-language copies are only reachable through the rewrite below.
+  if (pathname === LOCALIZED_AUTH_PREFIX || pathname.startsWith(`${LOCALIZED_AUTH_PREFIX}/`)) {
+    const [, , maybeLocale, ...rest] = pathname.split("/");
+    const url = request.nextUrl.clone();
+    url.pathname = isLocale(maybeLocale) && rest.length ? `/${rest.join("/")}` : "/login";
+    return redirectTo(url);
+  }
+
   if (pathname === "/") {
     const url = request.nextUrl.clone();
     url.pathname = isAuthenticated ? "/dashboard" : "/login";
@@ -124,6 +141,23 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     url.pathname = "/dashboard";
     url.search = "";
     return redirectTo(url);
+  }
+
+  // Sign-in pages: serve the prerendered copy in the visitor's language (docs/I18N.md).
+  // No session here, so: tp_locale cookie → Accept-Language → en. The cookie is written
+  // from profiles.locale at sign-in/sign-out and by the language pickers.
+  if (LOCALIZED_AUTH_PAGES.includes(pathname)) {
+    const locale = resolveLocale({
+      cookie: request.cookies.get(LOCALE_COOKIE)?.value,
+      acceptLanguage: request.headers.get("accept-language"),
+    });
+    const url = request.nextUrl.clone();
+    url.pathname = `${LOCALIZED_AUTH_PREFIX}/${locale}${pathname}`;
+    const rewrite = NextResponse.rewrite(url, { request });
+    for (const cookie of response.cookies.getAll()) rewrite.cookies.set(cookie);
+    for (const [key, value] of Object.entries(cacheHeaders)) rewrite.headers.set(key, value);
+    rewrite.headers.set("Vary", "Cookie, Accept-Language");
+    return rewrite;
   }
 
   // HTTP-status layer only: role from the verified JWT (app_metadata is
