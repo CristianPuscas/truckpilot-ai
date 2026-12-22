@@ -123,8 +123,10 @@ describe("loadHosInput", () => {
     const db = setup();
     const bundle = await loadHosInput(client(db), DRIVER, NOW);
     expect(bundle).not.toBeNull();
-    // The 10-day-old OFF event is outside the 9-day window but is "the last event before".
+    // All events are inside the 17-day window (70/8: 8 reporting + 8 cycle + 1 day): nothing cut off.
     expect(bundle!.input.events.map((e) => e.id)).toEqual(baseEvents().map((e) => e.id));
+    expect(bundle!.coverageStartMs).toBeNull();
+    expect(bundle!.logChangedAtMs).toBeNull();
     expect(bundle!.input.timezone).toBe("America/Chicago");
     expect(bundle!.input.config.cycle).toBe("us_70_8");
     expect(bundle!.input.config.dayStartLocalTime).toBe("00:00");
@@ -207,7 +209,7 @@ describe("computeForDriver", () => {
     expect(keysOf(1).every((k) => keysOf(0).includes(k))).toBe(true);
   });
 
-  it("after an approved correction the effective view changes the engine result; vanished violations are flagged, never deleted", async () => {
+  it("after an approved correction the effective view changes the engine result; vanished violations are closed as resolved, never deleted", async () => {
     const db = setup();
     await computeForDriver(client(db), DRIVER, { nowMs: NOW });
     const drive11 = engineViolations(db).find((v) => v.rule === "hos_11_hour_driving")!;
@@ -229,8 +231,9 @@ describe("computeForDriver", () => {
     expect(out!.result.violations.some((v) => v.dbRule === "hos_11_hour_driving")).toBe(false);
     expect(out!.violations.superseded).toBeGreaterThanOrEqual(1);
     const flagged = db.tables.violations!.find((v) => v.id === drive11.id)!;
-    expect(flagged.status).toBe("open");
-    expect((flagged.details as Record<string, unknown>).superseded_by_recalc).toBe(true);
+    expect(flagged.status).toBe("resolved");
+    expect(flagged.resolution_note).toMatch(/no longer detects/);
+    expect(flagged.details).toMatchObject({ superseded_by_recalc: true, resolution: "superseded_by_recalc" });
     expect(db.tables.hos_calculations).toHaveLength(2);
 
     // Safety is told the violation is no longer detected (admins + safety only).

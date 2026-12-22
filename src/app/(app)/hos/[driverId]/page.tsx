@@ -28,7 +28,8 @@ import { formatInTz, timeZoneAbbreviation } from "@/domain/format";
 import { can } from "@/lib/auth/permissions";
 import { requireRole } from "@/lib/auth/session";
 import { getCorrectionQueue } from "@/server/queries/corrections";
-import { getDriverHos, HOS_LOOKBACK_DAYS } from "@/server/queries/hos";
+import { getDriverHos } from "@/server/queries/hos";
+import { hosInputWindowDays, hosInputWindowStart } from "@/server/services/hos-window";
 
 export const metadata: Metadata = { title: "Hours of Service" };
 
@@ -50,7 +51,7 @@ export default async function DriverHosPage({ params, searchParams }: PageProps<
     timezone: tz,
   };
   const pendingCorrections = corrections.corrections.filter((c) => c.status === "pending").length;
-  const windowStart = new Date(now - HOS_LOOKBACK_DAYS * 86_400_000).toISOString();
+  const windowStart = new Date(hosInputWindowStart(now, config)).toISOString();
   const day = typeof sp.day === "string" ? sp.day : undefined;
   const blockingDq = result.dataQuality.filter((d) => d.severity !== "info");
   const cycleUnverified = result.warnings.some((w) => w.code === "CYCLE_UNVERIFIED");
@@ -166,7 +167,7 @@ export default async function DriverHosPage({ params, searchParams }: PageProps<
               <EmptyState
                 icon={FileClock}
                 title="No duty-status events on record"
-                description="This driver has no effective duty events in the last 9 days. Events come from manual entry by Admin/Safety, ELD CSV imports and approved corrections."
+                description="This driver has no effective duty events on record. Events come from manual entry by Admin/Safety, ELD CSV imports and approved corrections."
               />
             )}
           </HosSection>
@@ -212,7 +213,7 @@ export default async function DriverHosPage({ params, searchParams }: PageProps<
 
         <HosSection
           title="Duty events"
-          description={`Effective events used by the engine (now − ${HOS_LOOKBACK_DAYS} days plus the last event before), newest first. Times in ${tz}.`}
+          description={`Effective events used by the engine (now − ${hosInputWindowDays(config)} days plus the last event before), newest first. Times in ${tz}.`}
           testId="events-section"
         >
           <DutyEventsList

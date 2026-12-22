@@ -2,9 +2,10 @@ import { CircleAlert, FileWarning, Gavel, ShieldAlert, Timer } from "lucide-reac
 import Link from "next/link";
 
 import { withScope } from "@/components/dashboard/scope-href";
+import { HosDisclaimer } from "@/components/hos/hos-disclaimer";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { formatDurationClock } from "@/domain/format";
+import { formatDurationClock, formatInTz } from "@/domain/format";
 
 export type HosAlertView = {
   driverId: string;
@@ -66,12 +67,18 @@ export function HosAlerts({
   alerts,
   queue,
   scope,
+  timeZone,
+  asOf,
 }: {
   engineActive: boolean;
   alerts: HosAlertView[];
   queue: ComplianceQueue;
   /** Effective dashboard scope the queue counts were computed for. */
   scope: "all" | "mine";
+  /** Home-terminal timezone the "as of" time is shown in. */
+  timeZone: string;
+  /** When the figures were read (ISO). */
+  asOf: string;
 }) {
   const s = (href: string) => withScope(href, scope);
   return (
@@ -115,10 +122,14 @@ export function HosAlerts({
         </ul>
       )}
       {engineActive ? (
-        <p className="text-[11px] leading-snug text-muted-foreground">
-          Live HOS engine snapshots (refreshed when older than 15 min). An operational aid, not a legal
-          compliance determination.
-        </p>
+        <div className="flex flex-col gap-1.5" data-testid="hos-alerts-footnote">
+          <p className="text-[11px] leading-snug text-muted-foreground">
+            HOS engine snapshots, refreshed when older than 15 min; as of {formatInTz(asOf, timeZone, "time")}. Times in{" "}
+            <span className="font-medium text-foreground">{timeZone}</span> (home terminal). D = drive, S = shift
+            remaining (h:mm).
+          </p>
+          <HosDisclaimer compact />
+        </div>
       ) : null}
       <div className="mt-auto border-t pt-2">
         <p className="px-2 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">

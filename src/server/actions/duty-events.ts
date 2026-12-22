@@ -122,6 +122,9 @@ function checkInput(input: EldImportInput): string | null {
   return null;
 }
 
+/** source_refs per lookup request (keeps the PostgREST URL short). */
+const SOURCE_REF_CHUNK = 200;
+
 async function resolveEldCsv(supabase: ServerSupabaseClient, csv: string): Promise<Resolved | { dbError: unknown }> {
   const parsed = parseEldCsv(csv, { nowMs: Date.now() });
   const preview: EldPreview = {
@@ -152,17 +155,17 @@ async function resolveEldCsv(supabase: ServerSupabaseClient, csv: string): Promi
     for (const d of data ?? []) drivers.set(d.driver_code, d);
   }
 
+  // Already-imported rows: looked up by (driver, source_ref) whatever their time, exactly
+  // like the commit's ON CONFLICT (driver_id, source_ref) — preview and commit agree.
   const existing = new Set<string>();
   const ids = [...new Set([...drivers.values()].map((d) => d.id))];
-  if (ids.length && parsed.rows.length) {
-    const times = parsed.rows.map((r) => Date.parse(r.startedAt));
+  const refs = [...new Set(parsed.rows.map((r) => r.sourceRef))];
+  for (let i = 0; ids.length && i < refs.length; i += SOURCE_REF_CHUNK) {
     const { data, error } = await supabase
       .from("duty_status_events")
       .select("driver_id, source_ref")
       .in("driver_id", ids)
-      .not("source_ref", "is", null)
-      .gte("started_at", new Date(Math.min(...times)).toISOString())
-      .lte("started_at", new Date(Math.max(...times)).toISOString())
+      .in("source_ref", refs.slice(i, i + SOURCE_REF_CHUNK))
       .limit(20000);
     if (error) return { dbError: error };
     for (const e of data ?? []) existing.add(`${e.driver_id}\u0000${e.source_ref}`);
@@ -189,19 +192,20 @@ async function resolveEldCsv(supabase: ServerSupabaseClient, csv: string): Promi
     });
     if (d && !errs.length) rows.push({ ...r, driverId: d.id });
   }
-  // Rows that failed parsing (no parsed row) still get a preview line.
+  // Rows that failed parsing (no parsed row) still get a preview line with their raw ids.
   const parsedLines = new Set(parsed.rows.map((r) => r.line));
+  const raw = new Map(parsed.invalidRows.map((r) => [r.line, r]));
   for (const [line, errs] of errorsByLine) {
     if (parsedLines.has(line)) continue;
     out.push({
       line,
-      driverCode: "",
+      driverCode: raw.get(line)?.driverCode ?? "",
       driverName: null,
       driverTimezone: null,
       status: null,
       startedAt: null,
       location: null,
-      sourceRef: "",
+      sourceRef: raw.get(line)?.sourceRef ?? "",
       state: "error",
       errors: errs,
     });

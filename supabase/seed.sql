@@ -113,11 +113,13 @@ select d.id, cd.id, t.id, tr.id, now() - (x.from_days || ' days')::interval,
 create function pg_temp.ev(p_code text, p_at timestamptz, p_status public.duty_status,
                            p_origin public.duty_event_origin default 'eld_import', p_loc text default null)
 returns void language sql as $$
-  insert into public.duty_status_events (driver_id, status, started_at, origin, location_text, source_ref, notes)
+  -- created_at = when the event happened: the demo log reads as recorded live (the HOS
+  -- service only records violations once a driver's log has settled, docs/HOS_ENGINE.md §7).
+  insert into public.duty_status_events (driver_id, status, started_at, origin, location_text, source_ref, notes, created_at)
   select d.id, p_status, p_at, p_origin, p_loc,
          case when p_origin = 'eld_import'
               then 'DEMO-ELD-' || p_code || '-' || floor(extract(epoch from p_at))::bigint end,
-         'DEMO DATA — fictitious'
+         'DEMO DATA — fictitious', least(p_at, now())
     from public.drivers d where d.driver_code = p_code
 $$;
 

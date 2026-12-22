@@ -8,9 +8,10 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { formatDuration, formatInTz } from "@/domain/format";
 import type { HosWarnThresholds } from "@/domain/hos";
+import { cn } from "@/lib/utils";
 
 import { ClockBar } from "./clock-bar";
-import { CLOCK_LABELS } from "./hos-format";
+import { CLOCK_LABELS, clockTone } from "./hos-format";
 import { OriginBadge } from "./origin-badge";
 import type { HosBoardRow } from "./types";
 
@@ -71,7 +72,7 @@ export function HosBoard({ rows, total, page, pageSize, sort, isFiltered, thresh
       id: "name",
       header: "Driver",
       enableSorting: true,
-      className: "min-w-44",
+      className: "min-w-40",
       cell: (r) => (
         <div className="flex flex-col">
           <Link
@@ -85,7 +86,7 @@ export function HosBoard({ rows, total, page, pageSize, sort, isFiltered, thresh
           </Link>
           <span className="text-xs text-muted-foreground">
             <span className="font-mono">{r.driverCode}</span>
-            {r.dispatcherName ? ` · ${r.dispatcherName}` : ""}
+            {r.dispatcherName ? <span className="hidden lg:inline"> · {r.dispatcherName}</span> : null}
           </span>
         </div>
       ),
@@ -129,16 +130,21 @@ export function HosBoard({ rows, total, page, pageSize, sort, isFiltered, thresh
     {
       id: "can_drive",
       header: "Can drive",
-      className: "min-w-32",
+      className: "min-w-28",
       cell: (r) => {
         if (!r.hasData) return <span className="text-xs text-muted-foreground">Unknown</span>;
         if (r.result.canDrive) {
           return (
             <div className="flex flex-col">
               <span className="text-sm font-medium text-green-700">Yes</span>
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {formatDuration(r.result.clocks.availableDrivingNowMin)} available
+              <span className="text-xs text-muted-foreground tabular-nums" data-testid="hos-board-drivable">
+                {formatDuration(r.result.clocks.availableBeforeBreakMin)} now
               </span>
+              {r.result.clocks.availableDrivingNowMin > r.result.clocks.availableBeforeBreakMin ? (
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {formatDuration(r.result.clocks.availableDrivingNowMin)} with a break
+                </span>
+              ) : null}
             </div>
           );
         }
@@ -156,20 +162,58 @@ export function HosBoard({ rows, total, page, pageSize, sort, isFiltered, thresh
         );
       },
     },
-    clock("drive", "Drive", (r) => ({ remaining: r.result.clocks.driveRemainingMin, limit: r.result.limits.driveMin })),
-    clock("shift", "Shift", (r) => ({ remaining: r.result.clocks.shiftRemainingMin, limit: r.result.limits.windowMin })),
+    {
+      // The separate clock columns only fit next to the sidebar from ~1400 px; below that
+      // (768 px tablets, 1024 px laptops) one stacked cell shows all four clocks.
+      id: "clocks",
+      header: "Clocks left",
+      className: "min-w-32 min-[1400px]:hidden",
+      cell: (r) => {
+        if (!r.hasData) return <NoData />;
+        const c = r.result.clocks;
+        const items = [
+          { id: "drive" as const, short: "Drive", remaining: c.driveRemainingMin },
+          { id: "shift" as const, short: "Shift", remaining: c.shiftRemainingMin },
+          { id: "break" as const, short: "Break", remaining: c.breakRemainingMin },
+          { id: "cycle" as const, short: "Cycle", remaining: c.cycleRemainingMin },
+        ];
+        return (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-2 text-xs tabular-nums" data-testid="hos-board-clocks-stacked">
+            {items.map((it) => {
+              const tone = clockTone(it.remaining, thresholds[it.id]);
+              return (
+                <div key={it.id} className="contents">
+                  <dt className="text-muted-foreground">{it.short}</dt>
+                  <dd
+                    className={cn(
+                      "font-medium",
+                      tone === "red" ? "text-red-700" : tone === "amber" ? "text-amber-700" : "text-foreground",
+                    )}
+                    aria-label={`${r.fullName}: ${CLOCK_LABELS[it.id]} remaining ${formatDuration(it.remaining)}`}
+                  >
+                    {formatDuration(it.remaining)}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        );
+      },
+    },
+    clock("drive", "Drive", (r) => ({ remaining: r.result.clocks.driveRemainingMin, limit: r.result.limits.driveMin }), "hidden min-[1400px]:table-cell"),
+    clock("shift", "Shift", (r) => ({ remaining: r.result.clocks.shiftRemainingMin, limit: r.result.limits.windowMin }), "hidden min-[1400px]:table-cell"),
     clock(
       "break",
       "Break",
       (r) => ({ remaining: r.result.clocks.breakRemainingMin, limit: r.result.limits.breakAfterDrivingMin }),
-      "hidden lg:table-cell",
+      "hidden min-[1400px]:table-cell",
     ),
-    clock("cycle", "Cycle", (r) => ({ remaining: r.result.clocks.cycleRemainingMin, limit: r.result.limits.cycleMin })),
+    clock("cycle", "Cycle", (r) => ({ remaining: r.result.clocks.cycleRemainingMin, limit: r.result.limits.cycleMin }), "hidden min-[1400px]:table-cell"),
     {
       id: "last_event",
       header: "Last event",
       enableSorting: true,
-      className: "hidden lg:table-cell",
+      className: "hidden min-[1400px]:table-cell",
       cell: (r) =>
         r.lastEvent ? (
           <div className="flex flex-col items-start gap-0.5">

@@ -41,16 +41,20 @@ export function HosClocks({ result, config, timeZone, variant = "full", classNam
   const t = config.warnThresholdsMin;
   const breakLimit = US_PROPERTY_LIMITS.breakAfterDrivingMin;
 
+  // Primary figure = what the driver can drive now before any required stop (the same
+  // number as the Explain headline: clocks.availableBeforeBreakMin). When the 30-minute
+  // break is what limits it, the total available after taking that break is secondary.
+  const breakLimited = result.canDrive && clocks.availableDrivingNowMin > clocks.availableBeforeBreakMin;
   const available = (
-    <Card title="Available driving now" testId="clock-available" className={cn(!result.canDrive && "border-red-200 bg-red-50/40")}>
+    <Card title="Drivable now" testId="clock-available" className={cn(!result.canDrive && "border-red-200 bg-red-50/40")}>
       <span
         className={cn(
           "text-[26px] leading-none font-semibold tracking-tight tabular-nums",
           result.canDrive ? "text-foreground" : "text-red-700",
         )}
-        data-minutes={clocks.availableDrivingNowMin}
+        data-minutes={clocks.availableBeforeBreakMin}
       >
-        {formatDuration(clocks.availableDrivingNowMin)}
+        {formatDuration(clocks.availableBeforeBreakMin)}
       </span>
       <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
         {result.canDrive ? (
@@ -65,8 +69,10 @@ export function HosClocks({ result, config, timeZone, variant = "full", classNam
         )}
       </span>
       {result.canDrive ? (
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {formatDuration(clocks.availableBeforeBreakMin)} before a 30-minute break is required
+        <span className="text-xs text-muted-foreground tabular-nums" data-testid="clock-available-total" data-minutes={clocks.availableDrivingNowMin}>
+          {breakLimited
+            ? `${formatDuration(clocks.availableDrivingNowMin)} in total with a 30-minute break`
+            : "No break needed within this time"}
         </span>
       ) : (
         <At iso={timestamps.earliestDriveAt} tz={timeZone} prefix="Earliest driving:" />

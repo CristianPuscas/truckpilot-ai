@@ -25,10 +25,12 @@ describe("explainHos", () => {
 
   it("violations prefix the headline and carry CFR references", () => {
     const r = run(log(START, TZ, ["OFF 34h", "D 6h", "OFF 30m", "D 5h1m"]));
-    expect(r.explain.headline).toMatch(/^Violation on record: DRIVE 11\. Out of hours/);
+    expect(r.explain.headline).toMatch(/^Violation on record: 11-hour driving limit\. Out of hours/);
     const v = r.explain.reasons.find((x) => x.code === "VIOLATION");
     expect(v).toMatchObject({ severity: "critical", cfr: "49 CFR 395.3(a)(3)(i)", minutes: 1 });
     expect(v?.text).toMatch(/still driving/);
+    expect(v?.text).toMatch(/^11-hour driving limit: drove/);
+    expect(r.explain.headline).not.toMatch(/DRIVE 11|DRIVE_11/);
     expect(r.explain.reasons.find((x) => x.code === "DRIVE_LIMIT_REACHED")?.cfr).toBe("49 CFR 395.3(a)(3)(i)");
   });
 

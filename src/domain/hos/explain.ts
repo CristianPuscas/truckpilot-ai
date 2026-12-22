@@ -7,7 +7,7 @@ import { HOS_DISCLAIMER } from "./assumptions";
 import { CFR } from "./constants";
 import { formatDuration } from "../format/duration";
 import { makeCalendar } from "./time";
-import type { ExplainReason, HosClock, HosExplanation, HosResult } from "./types";
+import type { ExplainReason, HosClock, HosExplanation, HosResult, HosViolationRule } from "./types";
 
 type ExplainInput = Omit<HosResult, "explain">;
 
@@ -17,6 +17,15 @@ const CLOCK_LABEL: Record<HosClock, string> = {
   break: "30-minute break requirement",
   cycle: "cycle limit",
 };
+
+/** Human rule names for violation text (never raw codes such as CYCLE_70_8). */
+export const VIOLATION_LABEL: Readonly<Record<HosViolationRule, string>> = Object.freeze({
+  DRIVE_11: "11-hour driving limit",
+  WINDOW_14: "14-hour window",
+  BREAK_30: "30-minute break",
+  CYCLE_60_7: "60-hour/7-day cycle",
+  CYCLE_70_8: "70-hour/8-day cycle",
+});
 
 const STATUS_LABEL = {
   off_duty: "off duty",
@@ -188,7 +197,7 @@ export function explainHos(r: ExplainInput): HosExplanation {
       cfr: v.cfr,
       at: v.startedAt,
       minutes: v.overByMin,
-      text: `${v.rule.replace(/_/g, " ")}: drove ${dur(v.overByMin)} past the limit between ${at(v.startedAt)} and ${at(v.endedAt)}${v.ongoing ? " (still driving)" : ""}${
+      text: `${VIOLATION_LABEL[v.rule]}: drove ${dur(v.overByMin)} past the limit between ${at(v.startedAt)} and ${at(v.endedAt)}${v.ongoing ? " (still driving)" : ""}${
         v.provisional ? "; provisional — a pending split-sleeper period could still cancel it" : ""
       }.`,
     });
@@ -230,7 +239,7 @@ export function explainHos(r: ExplainInput): HosExplanation {
     headline = `Can drive ${dur(r.clocks.availableBeforeBreakMin)} (limited by the ${CLOCK_LABEL[r.limitingFactor ?? "drive"]}).`;
   }
   if (r.alertLevel === "violation") {
-    const rules = [...new Set(r.violations.map((v) => v.rule.replace(/_/g, " ")))];
+    const rules = [...new Set(r.violations.map((v) => VIOLATION_LABEL[v.rule]))];
     headline = `Violation on record: ${rules.join(", ")}. ${headline}`;
   }
   return { headline, reasons };

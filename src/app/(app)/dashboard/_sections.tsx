@@ -173,9 +173,10 @@ export async function DriversNowSection({ scope }: ScopeProps) {
 
 export async function HosAlertsSection({ scope }: ScopeProps) {
   const requested = await scope;
-  const [{ engineActive, alerts }, { stats, staff, scope: effective }] = await Promise.all([
+  const [{ engineActive, alerts }, { stats, staff, scope: effective }, tz] = await Promise.all([
     getHosAlerts(requested),
     loadStats(requested),
+    loadTimezone(),
   ]);
   return (
     <DashboardSection
@@ -193,6 +194,8 @@ export async function HosAlertsSection({ scope }: ScopeProps) {
           canOpenSafety: can(staff.role, "safety.access"),
         }}
         scope={effective}
+        timeZone={tz}
+        asOf={stats.generated_at}
       />
     </DashboardSection>
   );

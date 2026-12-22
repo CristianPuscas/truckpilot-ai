@@ -498,6 +498,7 @@ export type Database = {
       duty_event_corrections: {
         Row: {
           applied_event_id: string | null;
+          cancelled_at: string | null;
           driver_id: string;
           id: string;
           kind: Database["public"]["Enums"]["correction_kind"];
@@ -520,6 +521,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           applied_event_id?: string | null;
+          cancelled_at?: string | null;
           driver_id: string;
           id?: string;
           kind: Database["public"]["Enums"]["correction_kind"];
@@ -543,6 +545,7 @@ export type Database = {
         };
         Update: {
           applied_event_id?: string | null;
+          cancelled_at?: string | null;
           driver_id?: string;
           id?: string;
           kind?: Database["public"]["Enums"]["correction_kind"];

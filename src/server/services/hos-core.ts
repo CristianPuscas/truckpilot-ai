@@ -5,12 +5,16 @@
  * production wrapper (`./hos.ts`) passes the service-role client. CALLERS MUST
  * AUTHORIZE FIRST: the service-role client bypasses RLS.
  *
- * - Reads effective events only (`v_duty_events_effective`): now − 9 days plus
- *   the last event before that window.
+ * - Reads effective events only (`v_duty_events_effective`) for the shared input
+ *   window (`./hos-window.ts`: reporting days + cycle days + 1, i.e. 17 days for
+ *   70/8) plus the last event before that window.
  * - Never re-implements hour arithmetic: every number comes from `computeHos`.
  * - Writes `hos_calculations` snapshots (dedupe by input_hash + ruleset), reconciles
  *   `violations` rows with source = 'hos_engine' (never touches other sources), and
  *   fans out deduped `hos_warning` / `hos_violation` notifications.
+ * - Records (and notifies) a violation only once the driver's log has settled and
+ *   the violation does not rest on an implausible open trailing segment
+ *   (`classifyViolations`, docs/HOS_ENGINE.md §7 "Recording rule").
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -26,14 +30,20 @@ import {
 } from "@/domain/hos";
 import type { Database, Json } from "@/lib/supabase/database.types";
 
+import {
+  annotateHosResult,
+  cycleWindowCovered,
+  historyCoverageStart,
+  hosInputWindowDays,
+  hosInputWindowStart,
+  trailingSegmentImplausible,
+} from "./hos-window";
+
 export type HosDb = SupabaseClient<Database>;
 
-/** The engine needs ≥ 8 days; the plan loads 9 (plus the last event before). */
-export const HOS_INPUT_WINDOW_DAYS = 9;
 /** A snapshot with the same input hash and an `as_of` this recent is reused, not rewritten. */
 export const SNAPSHOT_REUSE_MS = 60_000;
 
-const DAY_MS = 86_400_000;
 
 export const VIOLATION_RULE_LABELS: Record<HosViolation["dbRule"], string> = {
   hos_11_hour_driving: "11-hour driving limit",
@@ -68,6 +78,10 @@ export type HosInputBundle = {
   driver: HosDriverContext;
   /** Effective rows fed to the engine (ascending by start). */
   rows: EffectiveEventRow[];
+  /** Earliest instant with complete history when older events were cut off (else null). */
+  coverageStartMs: number | null;
+  /** Newest duty_status_events.created_at for the driver (manual / ELD import), or null. */
+  logChangedAtMs: number | null;
   input: HosInput;
 };
 
@@ -98,9 +112,7 @@ export function resolveTimezone(driverTz: string | null | undefined, homeTermina
 }
 
 export async function loadHosInput(db: HosDb, driverId: string, nowMs: number): Promise<HosInputBundle | null> {
-  const windowStart = new Date(nowMs - HOS_INPUT_WINDOW_DAYS * DAY_MS).toISOString();
-
-  const [driverRes, settingsRes, windowRes, priorRes] = await Promise.all([
+  const [driverRes, settingsRes, changedRes] = await Promise.all([
     db
       .from("drivers")
       .select("id, full_name, driver_code, timezone, dispatcher_id, employment_status")
@@ -113,6 +125,28 @@ export async function loadHosInput(db: HosDb, driverId: string, nowMs: number): 
       )
       .eq("id", 1)
       .maybeSingle(),
+    // Raw (append-only) table: the newest created_at of an entered or imported event is the
+    // last time someone was still writing this driver's log. Approved corrections (and voids,
+    // origin 'correction') are reviewed, deliberate changes: they apply at once.
+    db
+      .from("duty_status_events")
+      .select("created_at")
+      .eq("driver_id", driverId)
+      .neq("origin", "correction")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  if (driverRes.error) fail("driver", driverRes.error);
+  if (settingsRes.error) fail("company_settings", settingsRes.error);
+  if (changedRes.error) fail("log changed at", changedRes.error);
+  const d = driverRes.data;
+  if (!d) return null;
+
+  const config = hosConfigFromSettings(settingsRes.data);
+  const windowStartMs = hosInputWindowStart(nowMs, config);
+  const windowStart = new Date(windowStartMs).toISOString();
+  const [windowRes, priorRes] = await Promise.all([
     db
       .from("v_duty_events_effective")
       .select(EVENT_COLUMNS)
@@ -128,12 +162,8 @@ export async function loadHosInput(db: HosDb, driverId: string, nowMs: number): 
       .order("started_at", { ascending: false })
       .limit(1),
   ]);
-  if (driverRes.error) fail("driver", driverRes.error);
-  if (settingsRes.error) fail("company_settings", settingsRes.error);
   if (windowRes.error) fail("events", windowRes.error);
   if (priorRes.error) fail("prior event", priorRes.error);
-  const d = driverRes.data;
-  if (!d) return null;
 
   const rows = [...((priorRes.data ?? []) as EffectiveEventRow[]), ...((windowRes.data ?? []) as EffectiveEventRow[])];
   const driver: HosDriverContext = {
@@ -146,16 +176,28 @@ export async function loadHosInput(db: HosDb, driverId: string, nowMs: number): 
     dispatcherId: d.dispatcher_id,
     employmentStatus: d.employment_status,
   };
+  const changedAt = (changedRes.data as { created_at: string } | null)?.created_at;
   return {
     driver,
     rows,
+    coverageStartMs: historyCoverageStart(rows, windowStartMs),
+    logChangedAtMs: changedAt ? Date.parse(changedAt) : null,
     input: {
       events: dutyEventsFromRows(rows as DutyEventRow[]),
       now: nowMs,
       timezone: driver.timezone,
-      config: hosConfigFromSettings(settingsRes.data),
+      config,
     },
   };
+}
+
+/** computeHos + the shared window annotations (coverage, open trailing segment). */
+export function computeBundle(bundle: Pick<HosInputBundle, "input" | "coverageStartMs">, input: HosInput = bundle.input): HosResult {
+  return annotateHosResult(computeHos(input), {
+    nowMs: input.now,
+    coverageStartMs: bundle.coverageStartMs,
+    config: input.config,
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -204,24 +246,113 @@ type ExistingViolation = {
   details: Json;
 };
 
+/** Minutes after the last change to a driver's log before its violations are recorded. */
+export const HOS_LOG_SETTLE_MIN = 15;
+/** An ongoing violation row is rewritten only when it has grown by at least this much. */
+export const ONGOING_UPDATE_STEP_MIN = 15;
+/** details.resolution of an engine violation the engine no longer finds. */
+export const SUPERSEDED_RESOLUTION = "superseded_by_recalc";
+export const SUPERSEDED_NOTE =
+  "Auto-resolved: after a recalculation (e.g. a log correction or completed log entry) the HOS engine no longer detects this violation. The row is kept for the record.";
+
+const CYCLE_DB_RULES = new Set<string>(["hos_60_7_cycle", "hos_70_8_cycle"]);
+const MIN_MS = 60_000;
+
 export function violationKey(rule: string, at: string): string {
   return `${rule}|${Date.parse(at)}`;
+}
+
+/** Minutes as h:mm (e.g. 630 → "10:30"). */
+export function formatHm(min: number): string {
+  const m = Math.max(0, Math.round(min));
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 }
 
 export function violationDescription(v: HosViolation): string {
   const label = VIOLATION_RULE_LABELS[v.dbRule];
   const state = v.provisional ? " (provisional — a pending split-sleeper period could still cancel it)" : v.ongoing ? " (ongoing)" : "";
-  return `${label}: ${v.overByMin} min of driving past the limit${state}. ${v.cfr}. Detected by the HOS engine — an operational aid, not a legal compliance determination.`;
+  return `${label}: ${formatHm(v.overByMin)} (h:mm) of driving past the limit${state}. ${v.cfr}. Detected by the HOS engine — an operational aid, not a legal compliance determination.`;
 }
 
 function asObject(j: Json): Record<string, Json | undefined> {
   return j && typeof j === "object" && !Array.isArray(j) ? (j as Record<string, Json | undefined>) : {};
 }
 
+// ---------------------------------------------------------------------------
+// Recording rule (docs/HOS_ENGINE.md §7): what may be persisted / notified
+// ---------------------------------------------------------------------------
+
+export type ViolationHoldReason = "provisional" | "log_recently_changed" | "log_possibly_incomplete";
+
+export type RecordingGate = {
+  /** The driver's log has not changed for HOS_LOG_SETTLE_MIN minutes. */
+  settled: boolean;
+  /** The open trailing driving / on-duty segment is implausibly long (log_possibly_incomplete). */
+  trailingImplausible: boolean;
+};
+
+export function recordingGate(result: HosResult, nowMs: number, logChangedAtMs: number | null): RecordingGate {
+  return {
+    settled: logChangedAtMs === null || nowMs - logChangedAtMs >= HOS_LOG_SETTLE_MIN * MIN_MS,
+    trailingImplausible: trailingSegmentImplausible(result, nowMs),
+  };
+}
+
+/** Why a computed violation is not recorded yet (null = record it). */
+export function holdReason(v: HosViolation, gate: RecordingGate): ViolationHoldReason | null {
+  if (v.provisional) return "provisional";
+  if (!gate.settled) return "log_recently_changed";
+  if (v.ongoing && gate.trailingImplausible) return "log_possibly_incomplete";
+  return null;
+}
+
+export function classifyViolations(
+  result: HosResult,
+  gate: RecordingGate,
+): { record: HosViolation[]; held: { violation: HosViolation; reason: ViolationHoldReason }[] } {
+  const record: HosViolation[] = [];
+  const held: { violation: HosViolation; reason: ViolationHoldReason }[] = [];
+  for (const v of result.violations) {
+    const reason = holdReason(v, gate);
+    if (reason) held.push({ violation: v, reason });
+    else record.push(v);
+  }
+  return { record, held };
+}
+
+/** True when a stored open row differs materially from the engine's current view. */
+export function materialChange(row: Pick<ExistingViolation, "ended_at" | "over_by_min" | "severity" | "details">, v: HosViolation): boolean {
+  const prev = asObject(row.details);
+  if (row.severity !== v.severity) return true;
+  if (prev.ongoing !== v.ongoing || prev.provisional !== v.provisional) return true;
+  if (prev.superseded_by_recalc === true) return true;
+  const endDiff = Math.abs(Date.parse(row.ended_at ?? "") - Date.parse(v.endedAt));
+  const overDiff = row.over_by_min === null ? Number.POSITIVE_INFINITY : Math.abs(row.over_by_min - v.overByMin);
+  if (!Number.isFinite(endDiff)) return true;
+  // Ongoing: the end moves with `now`; only a step of ≥ 15 min is worth a write (and an audit row).
+  if (v.ongoing) return overDiff >= ONGOING_UPDATE_STEP_MIN || endDiff >= ONGOING_UPDATE_STEP_MIN * MIN_MS;
+  // Final (the driving ended): one write brings the row exactly in line.
+  return endDiff !== 0 || overDiff !== 0;
+}
+
+function isAutoResolved(row: ExistingViolation): boolean {
+  return row.status === "resolved" && asObject(row.details).resolution === SUPERSEDED_RESOLUTION;
+}
+
+export type ReconcileContext = {
+  gate: RecordingGate;
+  /** From the input bundle: cycle rows whose window is not covered are never auto-resolved. */
+  coverageStartMs: number | null;
+};
+
 export type ReconcileOutcome = {
   inserted: { id: string; violation: HosViolation }[];
   updated: string[];
+  /** Auto-resolved rows that the engine finds again (reopened). */
+  reopened: { id: string; violation: HosViolation }[];
+  /** Open rows the engine no longer finds: closed as resolved (superseded_by_recalc). */
   superseded: { id: string; rule: string; occurredAt: string }[];
+  held: { violation: HosViolation; reason: ViolationHoldReason }[];
 };
 
 export async function reconcileViolations(
@@ -230,80 +361,84 @@ export async function reconcileViolations(
   result: HosResult,
   snapshotId: string | null,
   nowMs: number,
+  ctx: ReconcileContext = { gate: { settled: true, trailingImplausible: false }, coverageStartMs: null },
 ): Promise<ReconcileOutcome> {
-  const outcome: ReconcileOutcome = { inserted: [], updated: [], superseded: [] };
+  const { record, held } = classifyViolations(result, ctx.gate);
+  const outcome: ReconcileOutcome = { inserted: [], updated: [], reopened: [], superseded: [], held };
   const lookbackStart = nowMs - VIOLATION_LOOKBACK_MIN * 60_000;
   const { data, error } = await db
     .from("violations")
     .select("id, rule, occurred_at, ended_at, over_by_min, severity, status, details")
     .eq("driver_id", driverId)
     .eq("source", "hos_engine")
-    .gte("occurred_at", new Date(nowMs - (HOS_INPUT_WINDOW_DAYS + 7) * DAY_MS).toISOString());
+    .gte("occurred_at", new Date(nowMs - (hosInputWindowDays({ cycle: result.cycle.rule }) + 1) * 86_400_000).toISOString());
   if (error) fail("violations", error);
   const existing = new Map<string, ExistingViolation>();
   for (const row of (data ?? []) as ExistingViolation[]) existing.set(violationKey(row.rule, row.occurred_at), row);
 
-  const seen = new Set<string>();
-  for (const v of result.violations) {
+  const fields = (v: HosViolation) => ({
+    ended_at: v.endedAt,
+    over_by_min: v.overByMin,
+    severity: v.severity,
+    related_event_ids: v.eventIds,
+    hos_calculation_id: snapshotId,
+    hos_ruleset_version: result.rulesetVersion,
+    description: violationDescription(v),
+  });
+  const detailsOf = (v: HosViolation) => ({
+    engine_rule: v.rule,
+    cfr: v.cfr,
+    ongoing: v.ongoing,
+    provisional: v.provisional,
+    superseded_by_recalc: false,
+    as_of: result.asOf,
+  });
+
+  // Every violation the engine finds now, recorded or held, keeps its row from being superseded.
+  const seen = new Set(result.violations.map((v) => violationKey(v.dbRule, v.startedAt)));
+
+  for (const v of record) {
     const key = violationKey(v.dbRule, v.startedAt);
-    seen.add(key);
-    const details = {
-      engine_rule: v.rule,
-      cfr: v.cfr,
-      ongoing: v.ongoing,
-      provisional: v.provisional,
-      superseded_by_recalc: false,
-      as_of: result.asOf,
-    };
     const row = existing.get(key);
     if (row) {
+      if (isAutoResolved(row)) {
+        const prev = asObject(row.details);
+        const { error: upErr } = await db
+          .from("violations")
+          .update({
+            ...fields(v),
+            status: "open",
+            resolution_note: null,
+            details: { ...prev, ...detailsOf(v), resolution: null, reopened_at: result.asOf } as NonNullable<Json>,
+          })
+          .eq("id", row.id)
+          .eq("source", "hos_engine");
+        if (upErr) fail("violation reopen", upErr);
+        outcome.reopened.push({ id: row.id, violation: v });
+        continue;
+      }
       if (row.status !== "open" && row.status !== "under_review") continue; // reviewed: leave alone
+      if (!materialChange(row, v)) continue;
       const prev = asObject(row.details);
-      const changed =
-        Date.parse(row.ended_at ?? "") !== Date.parse(v.endedAt) ||
-        row.over_by_min !== v.overByMin ||
-        row.severity !== v.severity ||
-        prev.ongoing !== v.ongoing ||
-        prev.provisional !== v.provisional ||
-        prev.superseded_by_recalc === true;
-      if (!changed) continue;
       const { error: upErr } = await db
         .from("violations")
-        .update({
-          ended_at: v.endedAt,
-          over_by_min: v.overByMin,
-          severity: v.severity,
-          related_event_ids: v.eventIds,
-          hos_calculation_id: snapshotId,
-          hos_ruleset_version: result.rulesetVersion,
-          description: violationDescription(v),
-          details: { ...prev, ...details } as NonNullable<Json>,
-        })
+        .update({ ...fields(v), details: { ...prev, ...detailsOf(v) } as NonNullable<Json> })
         .eq("id", row.id)
         .eq("source", "hos_engine");
       if (upErr) fail("violation update", upErr);
       outcome.updated.push(row.id);
       continue;
     }
-    // Provisional WINDOW_14 intervals can vanish when a split pair completes: they stay
-    // in the snapshot only and are recorded once confirmed.
-    if (v.provisional) continue;
     const { data: ins, error: insErr } = await db
       .from("violations")
       .insert({
         driver_id: driverId,
         rule: v.dbRule,
-        severity: v.severity,
         status: "open",
         source: "hos_engine",
         occurred_at: v.startedAt,
-        ended_at: v.endedAt,
-        over_by_min: v.overByMin,
-        hos_ruleset_version: result.rulesetVersion,
-        hos_calculation_id: snapshotId,
-        related_event_ids: v.eventIds,
-        description: violationDescription(v),
-        details: details as NonNullable<Json>,
+        ...fields(v),
+        details: detailsOf(v) as NonNullable<Json>,
       })
       .select("id")
       .single();
@@ -314,19 +449,35 @@ export async function reconcileViolations(
     outcome.inserted.push({ id: ins.id, violation: v });
   }
 
-  // Open engine violations inside the engine's reporting window that the engine no
-  // longer finds (e.g. after a correction): never deleted — flagged for Safety.
+  // Open engine violations inside the reporting window that the engine no longer finds
+  // (e.g. after a correction): closed as resolved with a resolution reason — never deleted.
+  // Only once the log has settled (a half-entered log must not close real violations),
+  // and never for a cycle row whose window the loaded history does not cover.
+  if (!ctx.gate.settled) return outcome;
+  const restartEnd = result.cycle.lastRestartEndedAt ? Date.parse(result.cycle.lastRestartEndedAt) : null;
   for (const [key, row] of existing) {
     if (seen.has(key)) continue;
     if (row.status !== "open" && row.status !== "under_review") continue;
     const end = Date.parse(row.ended_at ?? row.occurred_at);
     if (!(end >= lookbackStart)) continue;
+    if (
+      CYCLE_DB_RULES.has(row.rule) &&
+      !cycleWindowCovered(Date.parse(row.occurred_at), ctx.coverageStartMs, { cycle: result.cycle.rule }, restartEnd)
+    ) {
+      continue;
+    }
     const prev = asObject(row.details);
-    if (prev.superseded_by_recalc === true) continue;
     const { error: upErr } = await db
       .from("violations")
       .update({
-        details: { ...prev, superseded_by_recalc: true, superseded_at: result.asOf } as NonNullable<Json>,
+        status: "resolved",
+        resolution_note: SUPERSEDED_NOTE,
+        details: {
+          ...prev,
+          superseded_by_recalc: true,
+          resolution: SUPERSEDED_RESOLUTION,
+          superseded_at: result.asOf,
+        } as NonNullable<Json>,
         hos_calculation_id: snapshotId,
       })
       .eq("id", row.id)
@@ -353,11 +504,37 @@ export type NotificationRow = {
   dedupe_key: string;
 };
 
+const WARNING_CLOCK_LABELS = {
+  drive: "Driving time",
+  shift: "14-hour window",
+  break: "Driving time until a 30-minute break",
+  cycle: "Cycle hours",
+} as const;
+
+/** e.g. "Dec 18, 4:19 PM CST" in the driver's home-terminal timezone. */
+export function localTime(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(new Date(iso));
+}
+
+export function warningText(w: HosResult["warnings"][number]): string {
+  if (w.kind !== "threshold" || !w.clock || w.remainingMin === undefined) return w.message;
+  const threshold = w.thresholdMin === undefined ? "" : ` (warning threshold ${formatHm(w.thresholdMin)})`;
+  return `${WARNING_CLOCK_LABELS[w.clock]}: ${formatHm(w.remainingMin)} (h:mm) remaining${threshold}.`;
+}
+
 export function buildHosNotifications(
   driver: HosDriverContext,
   result: HosResult,
   outcome: ReconcileOutcome,
   recipients: { id: string; role: string }[],
+  gate: RecordingGate = { settled: true, trailingImplausible: false },
 ): NotificationRow[] {
   const link = `/hos/${driver.id}`;
   const who = `${driver.fullName} (${driver.driverCode})`;
@@ -368,7 +545,8 @@ export function buildHosNotifications(
     for (const id of new Set(ids)) rows.push({ ...n, recipient_id: id });
   };
 
-  for (const { id, violation: v } of outcome.inserted) {
+  // Recorded (or reopened) violations only: held ones are never notified.
+  for (const { id, violation: v } of [...outcome.inserted, ...outcome.reopened]) {
     push(all, {
       type: "hos_violation",
       severity: v.severity === "high" || v.severity === "critical" ? "critical" : "warning",
@@ -381,15 +559,17 @@ export function buildHosNotifications(
     });
   }
 
-  if (result.alertLevel !== "ok") {
+  // Threshold warnings describe the live clocks: only for a settled, plausible log.
+  if (result.alertLevel !== "ok" && gate.settled && !gate.trailingImplausible) {
     const shiftKey = result.shift.startedAt ?? result.timestamps.shiftStartedAt ?? "no-shift";
     for (const w of result.warnings) {
       if (w.kind !== "threshold") continue;
+      const text = warningText(w);
       push(all, {
         type: "hos_warning",
         severity: (w.remainingMin ?? 1) <= 0 ? "critical" : "warning",
-        title: `HOS warning — ${who}: ${w.message}`.slice(0, 200),
-        body: `${w.message} Calculated by the HOS engine — an operational aid, not a legal compliance determination.`,
+        title: `HOS warning — ${who}: ${text}`.slice(0, 200),
+        body: `${text} Calculated by the HOS engine — an operational aid, not a legal compliance determination.`,
         link_path: link,
         entity_table: "drivers",
         entity_id: driver.id,
@@ -402,10 +582,10 @@ export function buildHosNotifications(
     push(reviewers, {
       type: "hos_violation",
       severity: "info",
-      title: `HOS violation no longer detected — ${who}`.slice(0, 200),
-      body: `After recalculation (e.g. a log correction) the engine no longer finds the ${
+      title: `HOS violation auto-resolved — ${who}`.slice(0, 200),
+      body: `After recalculation (e.g. a log correction) the engine no longer detects the ${
         VIOLATION_RULE_LABELS[s.rule as HosViolation["dbRule"]] ?? s.rule
-      } violation that started ${s.occurredAt}. It was not deleted: review and dismiss it with a note.`,
+      } violation that started ${localTime(s.occurredAt, driver.timezone)}. It was closed as resolved (superseded by recalculation) and kept for the record.`,
       link_path: link,
       entity_table: "violations",
       entity_id: s.id,
@@ -437,7 +617,7 @@ export type ComputeOutcome = {
   /** false when an identical recent snapshot was reused. */
   written: boolean;
   alertLevel: HosResult["alertLevel"];
-  violations: { inserted: number; updated: number; superseded: number };
+  violations: { inserted: number; updated: number; reopened: number; superseded: number; held: number };
   notifications: number;
   result: HosResult;
 };
@@ -449,7 +629,8 @@ export async function computeForDriver(
 ): Promise<ComputeOutcome | null> {
   const bundle = await loadHosInput(db, driverId, opts.nowMs);
   if (!bundle) return null;
-  const result = computeHos(bundle.input);
+  const result = computeBundle(bundle);
+  const gate = recordingGate(result, opts.nowMs, bundle.logChangedAtMs);
 
   const { data: latest, error: latestErr } = await db
     .from("hos_calculations")
@@ -471,7 +652,7 @@ export async function computeForDriver(
       snapshotId: latest.id,
       written: false,
       alertLevel: result.alertLevel,
-      violations: { inserted: 0, updated: 0, superseded: 0 },
+      violations: { inserted: 0, updated: 0, reopened: 0, superseded: 0, held: 0 },
       notifications: 0,
       result,
     };
@@ -484,12 +665,15 @@ export async function computeForDriver(
     .single();
   if (snapErr) fail("snapshot", snapErr);
 
-  const outcome = await reconcileViolations(db, driverId, result, snap.id, opts.nowMs);
+  const outcome = await reconcileViolations(db, driverId, result, snap.id, opts.nowMs, {
+    gate,
+    coverageStartMs: bundle.coverageStartMs,
+  });
 
   let notifications = 0;
   if (opts.notify !== false) {
     const recipients = await loadRecipients(db, bundle.driver.dispatcherId);
-    const rows = buildHosNotifications(bundle.driver, result, outcome, recipients);
+    const rows = buildHosNotifications(bundle.driver, result, outcome, recipients, gate);
     if (rows.length) {
       const { data: n, error: nErr } = await db.rpc("hos_insert_notifications", { p_rows: rows as unknown as Json });
       if (nErr) fail("notifications", nErr);
@@ -505,7 +689,9 @@ export async function computeForDriver(
     violations: {
       inserted: outcome.inserted.length,
       updated: outcome.updated.length,
+      reopened: outcome.reopened.length,
       superseded: outcome.superseded.length,
+      held: outcome.held.length,
     },
     notifications,
     result,
@@ -660,10 +846,10 @@ export type CorrectionDryRun = {
 export async function dryRunCorrection(db: HosDb, c: CorrectionLike, nowMs: number): Promise<CorrectionDryRun | null> {
   const bundle = await loadHosInput(db, c.driver_id, nowMs);
   if (!bundle) return null;
-  const before = computeHos(bundle.input);
+  const before = computeBundle(bundle);
   const proposedRows = applyCorrectionToRows(bundle.rows, c);
-  const after = computeHos({ ...bundle.input, events: dutyEventsFromRows(proposedRows as DutyEventRow[]) });
-  const windowStart = nowMs - HOS_INPUT_WINDOW_DAYS * DAY_MS;
+  const after = computeBundle(bundle, { ...bundle.input, events: dutyEventsFromRows(proposedRows as DutyEventRow[]) });
+  const windowStart = hosInputWindowStart(nowMs, bundle.input.config);
   const touched = [
     c.proposed_started_at ? Date.parse(c.proposed_started_at) : Number.NaN,
     ...bundle.rows.filter((r) => r.id === c.target_event_id).map((r) => Date.parse(r.started_at)),

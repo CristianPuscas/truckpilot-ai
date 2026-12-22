@@ -41,7 +41,7 @@ export function DutyEventsList({ events, timeZone, windowStart, renderActions, e
               <TableCell className="py-2 font-mono text-xs whitespace-nowrap tabular-nums">
                 {formatInTz(e.startedAt, timeZone, "datetime24")}
                 {e.startedAt < windowStart ? (
-                  <span className="block font-sans text-[11px] text-muted-foreground">before the 9-day window</span>
+                  <span className="block font-sans text-[11px] text-muted-foreground">before the input window</span>
                 ) : null}
               </TableCell>
               <TableCell className="py-2">

@@ -7,13 +7,18 @@ import { E2E_PASSWORD, E2E_USERS, hasRoleCredentials, runTag, selectOption, sign
 
 /**
  * Phase 3 — HOS data flows against a running `next start` (HOS-DATA):
- *  1. safety adds duty events → the engine snapshot (hos_calculations) and the HOS page update;
+ *  1. a log recorded live (created_at = started_at) with driving past 11 h → the dashboard's
+ *     snapshot refresh records the violation and notifies; the HOS page shows it;
+ *  1b. safety back-fills a legal day event by event in the UI → snapshots update after every
+ *     event, but no violation row and no violation notification is ever written;
  *  2. a dispatcher sees no entry controls and the server action answers FORBIDDEN;
  *  3. the dispatcher requests a correction, safety (independent reviewer) approves it after
  *     seeing original vs proposed and the engine result before/after → the effective view and
  *     the engine result change while the original row is untouched;
  *  4. ELD CSV import: preview shows row errors; commit is idempotent on re-import;
- *  5. the dashboard HOS warnings card is a real number; HOS notifications are delivered.
+ *  5. the dashboard HOS warnings card is a real number; HOS notifications are delivered;
+ *  6. fleet corrections queue (/hos?view=corrections): counts match get_dashboard_stats,
+ *     safety reviews from the queue, dispatchers see their own requests, cancelled time shown.
  *
  * Uses a dedicated driver QA-HOS-<tag>. Duty events and audit rows are append-only, so they
  * (and the driver, set to terminated at the end) remain in the database by design.
@@ -24,11 +29,13 @@ test.describe.configure({ mode: "serial" });
 
 const TAG = runTag();
 const CODE = `QA-HOS-${TAG}`;
+const CODE_B = `QA-HOS-${TAG}-B`;
 const TZ = "America/Chicago";
 const H = 3_600_000;
 
 let api: SupabaseClient;
 let driverId = "";
+let driverBId = "";
 let drivingEventId = "";
 
 /** "YYYY-MM-DDTHH:mm" in the driver's timezone for an instant `msAgo` before now. */
@@ -50,11 +57,11 @@ function localInput(msAgo: number): string {
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 }
 
-async function latestSnapshot() {
+async function latestSnapshot(id = driverId) {
   const { data, error } = await api
     .from("hos_calculations")
     .select("id, current_status, alert_level, drive_remaining_min, violation_count, computed_at, input_hash")
-    .eq("driver_id", driverId)
+    .eq("driver_id", id)
     .order("computed_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -76,13 +83,13 @@ async function callAction(page: Page, name: string, args: unknown[]): Promise<st
   return res.text();
 }
 
-async function addEvent(page: Page, status: RegExp, msAgo: number) {
+async function addEvent(page: Page, status: RegExp, msAgo: number, code = CODE) {
   await page.getByRole("button", { name: "Add duty status" }).click();
   const dialog = page.getByTestId("duty-event-dialog");
   await expect(dialog).toBeVisible();
   await selectOption(page, "duty-event-status", status);
   await page.locator("#duty-event-started").fill(localInput(msAgo));
-  await page.locator("#duty-event-location").fill(`${CODE} test yard`);
+  await page.locator("#duty-event-location").fill(`${code} test yard`);
   await dialog.getByRole("button", { name: "Save event" }).click();
   await expect(page.getByText(/recorded for/).first()).toBeVisible({ timeout: 20_000 });
   await expect(dialog).toBeHidden();
@@ -100,58 +107,76 @@ test.beforeAll(async () => {
   const { error: authError } = await api.auth.signInWithPassword({ email: E2E_USERS.admin!, password: E2E_PASSWORD! });
   if (authError) throw authError;
   const { data: disp } = await api.from("profiles").select("id").eq("email", E2E_USERS.dispatcher!).single();
-  const { data, error } = await api
-    .from("drivers")
-    .insert({
-      driver_code: CODE,
-      full_name: `QA HOS Driver ${TAG}`,
-      cdl_number: `QAHOS${TAG}`,
-      cdl_state: "TX",
-      cdl_expires_on: new Date(Date.now() + 700 * 86_400_000).toISOString().slice(0, 10),
-      timezone: TZ,
-      dispatcher_id: disp?.id ?? null,
-      notes: "QA-HOS e2e driver — events are append-only and remain after the run.",
-    })
-    .select("id")
-    .single();
-  if (error) throw error;
-  driverId = data.id;
+  const mk = async (code: string, suffix: string) => {
+    const { data, error } = await api
+      .from("drivers")
+      .insert({
+        driver_code: code,
+        full_name: `QA HOS Driver ${TAG}${suffix}`,
+        cdl_number: `QAHOS${TAG}${suffix}`,
+        cdl_state: "TX",
+        cdl_expires_on: new Date(Date.now() + 700 * 86_400_000).toISOString().slice(0, 10),
+        timezone: TZ,
+        dispatcher_id: disp?.id ?? null,
+        notes: "QA-HOS e2e driver — events are append-only and remain after the run.",
+      })
+      .select("id")
+      .single();
+    if (error) throw error;
+    return data.id as string;
+  };
+  driverId = await mk(CODE, "");
+  driverBId = await mk(CODE_B, "B");
 });
 
 test.afterAll(async () => {
   if (!hasRoleCredentials || !driverId) return;
   // Duty events / audit rows are append-only: retire the driver instead of deleting it.
-  await api.from("drivers").update({ employment_status: "terminated", termination_date: new Date().toISOString().slice(0, 10) }).eq("id", driverId);
+  await api
+    .from("drivers")
+    .update({ employment_status: "terminated", termination_date: new Date().toISOString().slice(0, 10) })
+    .in("id", [driverId, driverBId].filter(Boolean));
   await api.auth.signOut({ scope: "local" });
 });
 
-test("safety adds duty events → HOS snapshot and page update", async ({ browser }) => {
-  const { context, page } = await signInAs(browser, "safety");
-  await page.goto(`/hos/${driverId}`);
-  await expect(page.getByText("No duty-status events on record")).toBeVisible();
+test("a log recorded live: driving past 11 h is recorded and notified by the snapshot refresh", async ({ browser }) => {
+  const { data: me } = await api.auth.getUser();
+  // Recorded as it happened (created_at = started_at), like an ELD feed: the log is settled.
+  const at = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
+  const { error } = await api.from("duty_status_events").insert([
+    { driver_id: driverId, status: "off_duty", started_at: at(4 * 24 * H), origin: "manual", created_at: at(4 * 24 * H), created_by: me.user!.id },
+    { driver_id: driverId, status: "on_duty_not_driving", started_at: at(12 * H), origin: "manual", created_at: at(12 * H), created_by: me.user!.id },
+    // 11 h 45 min of driving since, still driving → an ongoing 11-hour violation.
+    { driver_id: driverId, status: "driving", started_at: at(11.75 * H), origin: "manual", created_at: at(11.75 * H), created_by: me.user!.id },
+  ]);
+  if (error) throw error;
   expect(await latestSnapshot()).toBeNull();
 
-  await addEvent(page, /^On duty \(not driving\)$/, 12 * H);
-  const s1 = await latestSnapshot();
-  expect(s1?.current_status).toBe("on_duty_not_driving");
-
-  // 11 h 45 min of driving since → an ongoing 11-hour violation.
-  await addEvent(page, /^Driving$/, 11.75 * H);
-  const s2 = await latestSnapshot();
-  expect(s2?.current_status).toBe("driving");
-  expect(s2?.alert_level).toBe("violation");
-  expect(s2?.drive_remaining_min).toBe(0);
-  expect(s2?.input_hash).not.toBe(s1?.input_hash);
-
-  await page.reload();
-  await expect(page.getByTestId("hos-detail")).toBeVisible();
-  await expect(page.getByTestId("duty-event-row")).toHaveCount(2);
+  const { context, page } = await signInAs(browser, "admin"); // lands on /dashboard → ensureFreshSnapshots
+  await expect(page.getByRole("link", { name: /^HOS warnings: / })).toBeVisible();
+  await expect.poll(async () => (await latestSnapshot())?.alert_level, { timeout: 20_000 }).toBe("violation");
+  const snap = await latestSnapshot();
+  expect(snap?.current_status).toBe("driving");
+  expect(snap?.drive_remaining_min).toBe(0);
   const { data: viol } = await api
     .from("violations")
-    .select("rule, source, status")
+    .select("rule, source, status, details")
     .eq("driver_id", driverId)
     .eq("source", "hos_engine");
-  expect(viol?.map((v) => v.rule)).toContain("hos_11_hour_driving");
+  expect(viol?.find((v) => v.rule === "hos_11_hour_driving")).toMatchObject({ status: "open", details: { ongoing: true } });
+  const { data: notes } = await api
+    .from("notifications")
+    .select("type, body")
+    .eq("type", "hos_violation")
+    .like("title", `%${CODE})%`);
+  expect(notes?.length).toBeGreaterThan(0);
+  expect(notes?.find((n) => /11-hour/.test(n.body ?? ""))?.body).toMatch(/\d+:\d{2} \(h:mm\)/);
+
+  await page.goto(`/hos/${driverId}`);
+  await expect(page.getByTestId("hos-detail")).toBeVisible();
+  await expect(page.getByTestId("duty-event-row")).toHaveCount(3);
+  await expect(page.getByTestId("explain-headline")).toContainText(/^Violation on record: .*11-hour driving limit/);
+  await expect(page.getByTestId("explain-headline")).not.toContainText("DRIVE 11");
 
   const { data: ev } = await api
     .from("duty_status_events")
@@ -161,6 +186,47 @@ test("safety adds duty events → HOS snapshot and page update", async ({ browse
     .single();
   expect(ev?.origin).toBe("manual");
   drivingEventId = ev!.id;
+  await context.close();
+});
+
+test("safety back-fills a legal day event by event: no violation is recorded or notified", async ({ browser }) => {
+  const { context, page } = await signInAs(browser, "safety");
+  await page.goto(`/hos/${driverBId}`);
+  await expect(page.getByText("No duty-status events on record")).toBeVisible();
+  expect(await latestSnapshot(driverBId)).toBeNull();
+
+  // Yesterday's legal 11-hour driving day, entered in order (each save recomputes the engine
+  // with the newest event assumed to run until now: the intermediate logs look illegal).
+  const day: [RegExp, number][] = [
+    [/^Off duty$/, 4 * 24 * H],
+    [/^On duty \(not driving\)$/, 30 * H],
+    [/^Driving$/, 29.5 * H],
+    [/^Off duty$/, 25 * H],
+    [/^Driving$/, 24.5 * H],
+    [/^On duty \(not driving\)$/, 18 * H],
+    [/^Off duty$/, 17.5 * H],
+  ];
+  const engineRows = async () =>
+    (await api.from("violations").select("id").eq("driver_id", driverBId).eq("source", "hos_engine")).data ?? [];
+  const violationNotes = async () =>
+    (await api.from("notifications").select("id").eq("type", "hos_violation").like("title", `%${CODE_B})%`)).data ?? [];
+  let sawTransient = false;
+  for (const [status, ago] of day) {
+    await addEvent(page, status, ago, CODE_B);
+    const snap = await latestSnapshot(driverBId);
+    if (snap?.alert_level === "violation") sawTransient = true;
+    expect(await engineRows()).toHaveLength(0);
+    expect(await violationNotes()).toHaveLength(0);
+  }
+  expect(sawTransient).toBe(true);
+  const final = await latestSnapshot(driverBId);
+  expect(final?.current_status).toBe("off_duty");
+  expect(final?.violation_count).toBe(0);
+  expect(final?.alert_level).not.toBe("violation");
+
+  await page.reload();
+  await expect(page.getByTestId("duty-event-row")).toHaveCount(7);
+  await expect(page.getByText("The engine found no HOS violations in the last 8 days of this log.")).toBeVisible();
   await context.close();
 });
 
@@ -231,18 +297,21 @@ test("safety approves the correction: effective view and engine change, original
   const corrected = effective?.find((e) => e.supersedes_event_id === drivingEventId);
   expect(corrected?.origin).toBe("correction");
 
-  // Engine result changed: 9 h 45 min of driving → drive time left, 11-hour violation flagged as superseded.
+  // Engine result changed: 9 h 45 min of driving → drive time left; the 11-hour violation is
+  // closed as resolved (superseded by recalculation) and no longer counts as open.
   const snap = await latestSnapshot();
   expect(snap?.id).not.toBe(before?.id);
   expect(snap!.drive_remaining_min).toBeGreaterThan(0);
   const { data: v11 } = await api
     .from("violations")
-    .select("status, details")
+    .select("status, details, resolution_note")
     .eq("driver_id", driverId)
     .eq("rule", "hos_11_hour_driving")
     .eq("source", "hos_engine")
     .single();
-  expect((v11?.details as Record<string, unknown>).superseded_by_recalc).toBe(true);
+  expect(v11?.status).toBe("resolved");
+  expect(v11?.details).toMatchObject({ superseded_by_recalc: true, resolution: "superseded_by_recalc" });
+  expect(v11?.resolution_note).toMatch(/Auto-resolved/);
 
   await page.reload();
   await expect(page.getByTestId("correction-item").first()).toContainText("Approved");
@@ -314,5 +383,83 @@ test("dashboard HOS warnings is a real number and HOS notifications are delivere
   expect(notes?.some((n) => n.type === "hos_violation")).toBe(true);
   await page.getByRole("button", { name: /^Notifications/ }).click();
   await expect(page.getByText(/HOS (violation|warning)/).first()).toBeVisible();
+  await context.close();
+});
+
+test("fleet corrections queue: counts match the dashboard, safety reviews, dispatcher sees own requests", async ({ browser }) => {
+  // The dispatcher requests two voids on driver B: one to be rejected, one to cancel.
+  const disp = await signInAs(browser, "dispatcher");
+  await disp.page.goto(`/hos/${driverBId}`);
+  const request = async (rowText: string, reason: string) => {
+    const row = disp.page.getByTestId("duty-event-row").filter({ hasText: rowText }).first();
+    await row.getByRole("button", { name: "Event actions" }).click();
+    await disp.page.getByRole("menuitem", { name: "Request void" }).click();
+    const dialog = disp.page.getByTestId("correction-request-dialog");
+    await expect(dialog).toBeVisible();
+    await disp.page.locator("#correction-reason").fill(reason);
+    await dialog.getByRole("button", { name: "Submit for review" }).click();
+    await expect(disp.page.getByText("Correction requested").first()).toBeVisible({ timeout: 20_000 });
+    await expect(dialog).toBeHidden();
+  };
+  await request("Off duty", `QA ${CODE_B}: queue test — duplicate off-duty entry (to reject)`);
+  await disp.page.reload();
+  await request("Driving", `QA ${CODE_B}: queue test — wrong driving entry (to cancel)`);
+
+  // Dispatcher view: "My requests" by default, both pending; cancel one → cancelled time shown.
+  await disp.page.goto("/hos?view=corrections");
+  await expect(disp.page.getByTestId("corrections-view")).toBeVisible();
+  await expect(disp.page.getByTestId("corrections-scope-requested")).toHaveAttribute("aria-current", "page");
+  const mine = disp.page.getByTestId("correction-item").filter({ hasText: `QA ${CODE_B}: queue test` });
+  const ours = (what: string) => disp.page.getByTestId("correction-item").filter({ hasText: `QA ${CODE_B}: queue test — ${what}` });
+  await expect(mine).toHaveCount(2);
+  await expect(mine.first().getByRole("button", { name: "Review" })).toHaveCount(0);
+  const toCancel = ours("wrong driving entry (to cancel)");
+  await toCancel.getByRole("button", { name: "Cancel request" }).click();
+  await disp.page.getByRole("alertdialog").getByRole("button", { name: "Cancel request" }).click();
+  await expect(disp.page.getByText("Correction request cancelled", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await disp.page.goto("/hos?view=corrections&status=cancelled&scope=requested");
+  const cancelled = ours("wrong driving entry (to cancel)");
+  await expect(cancelled.getByTestId("correction-cancelled-at")).toContainText("Cancelled by requester ·");
+  await expect(cancelled.getByTestId("correction-cancelled-at")).not.toContainText("not recorded");
+  await disp.context.close();
+
+  // Safety: the dashboard link opens the queue; its pending count equals get_dashboard_stats.
+  const { context, page } = await signInAs(browser, "safety");
+  const { data: stats } = await api.rpc("get_dashboard_stats", { p_scope: "all" });
+  const pending = (stats as { pending_corrections: number }).pending_corrections;
+  await page.getByRole("link", { name: /Pending log corrections/ }).click();
+  await page.waitForURL((u) => u.pathname === "/hos" && u.searchParams.get("view") === "corrections");
+  await expect(page.getByTestId("corrections-view")).toBeVisible();
+  await expect(page.getByTestId("corrections-count-pending")).toHaveText(String(pending));
+  const item = page.getByTestId("correction-item").filter({ hasText: `QA ${CODE_B}: queue test — duplicate off-duty entry (to reject)` });
+  await expect(item).toContainText(`QA HOS Driver ${TAG}B`); // driver shown in the fleet queue
+  await item.getByRole("button", { name: "Review" }).click();
+  const dialog = page.getByTestId("correction-review-dialog");
+  await expect(dialog).toBeVisible();
+  // Rejecting needs a note.
+  await dialog.getByRole("button", { name: "Reject" }).click();
+  await expect(dialog.getByText("Explain why the correction is rejected")).toBeVisible();
+  await dialog.getByLabel("Review note").fill("QA: not a duplicate, the off-duty entry is real");
+  await dialog.getByRole("button", { name: "Reject" }).click();
+  await expect(page.getByText("Correction rejected", { exact: true })).toBeVisible({ timeout: 20_000 });
+
+  await page.goto("/hos?view=corrections&status=rejected&scope=all");
+  await expect(
+    page.getByTestId("correction-item").filter({ hasText: `QA ${CODE_B}: queue test — duplicate off-duty entry (to reject)` }),
+  ).toContainText("Rejected by");
+  await page.goto("/hos?view=corrections");
+  const { data: stats2 } = await api.rpc("get_dashboard_stats", { p_scope: "all" });
+  await expect(page.getByTestId("corrections-count-pending")).toHaveText(
+    String((stats2 as { pending_corrections: number }).pending_corrections),
+  );
+  await expect(page.getByTestId("hos-tab-corrections")).toBeVisible();
+
+  // Audit: the requests were logged as duty_correction.requested.
+  const { data: audit } = await api
+    .from("audit_logs")
+    .select("record_id")
+    .eq("action", "duty_correction.requested")
+    .eq("context->>driver_id", driverBId);
+  expect(audit?.length).toBe(2);
   await context.close();
 });

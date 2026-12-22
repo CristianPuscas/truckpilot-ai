@@ -7,7 +7,8 @@
 import { TZDate } from "@date-fns/tz";
 
 import type { TimelineDayRef, WhatIfResult, WhatIfSide, WhatIfTimelineEvent } from "@/components/hos/types";
-import { computeHos, type DutyEventInput, type HosResult, type HosRulesetConfig } from "@/domain/hos";
+import { computeHos, type DutyEventInput, type HosInput, type HosResult, type HosRulesetConfig } from "@/domain/hos";
+import { annotateHosResult, historyCoverageStart, hosInputWindowStart } from "@/server/services/hos-window";
 
 const MS_PER_MIN = 60_000;
 const MS_PER_DAY = 86_400_000;
@@ -146,8 +147,19 @@ export function runWhatIf(
   days: (r: HosResult) => TimelineDayRef[],
 ): WhatIfResult {
   const built = buildWhatIfEvents(ctx, block);
-  const base = computeHos({ events: built.baseline, now: built.evalAt, timezone: ctx.timezone, config: ctx.config });
-  const proj = computeHos({ events: built.projected, now: built.evalAt, timezone: ctx.timezone, config: ctx.config });
+  // Same coverage rule as the HOS pages: the loaded window starts at hosInputWindowStart(now).
+  const coverageStartMs = historyCoverageStart(
+    ctx.events.map((e) => ({ started_at: new Date(e.startedAt).toISOString() })),
+    hosInputWindowStart(ctx.now, ctx.config),
+  );
+  const run = (events: HosInput["events"]) =>
+    annotateHosResult(computeHos({ events, now: built.evalAt, timezone: ctx.timezone, config: ctx.config }), {
+      nowMs: built.evalAt,
+      coverageStartMs,
+      config: ctx.config,
+    });
+  const base = run(built.baseline);
+  const proj = run(built.projected);
   const key = (v: HosResult["violations"][number]) => `${v.rule}|${v.startedAt}|${v.overByMin}`;
   const baseKeys = new Set(base.violations.map(key));
   const timelineDays = days(proj);

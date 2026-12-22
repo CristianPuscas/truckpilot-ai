@@ -124,4 +124,14 @@ describe("parseEldCsv", () => {
     expect(r.errors).toEqual([]);
     expect(r.rows).toHaveLength(2);
   });
+
+  it("keeps the raw driver code and source_ref of rows with errors", () => {
+    const csv = [HEADER, "d-7,bogus,2026-12-20T13:00:00Z,,REF-1", "D-8,off", "D-9,off,2026-12-20T13:00:00Z,,REF-3"].join("\n");
+    const r = parseEldCsv(csv, { nowMs: NOW });
+    expect(r.rows.map((x) => x.line)).toEqual([4]);
+    expect(r.invalidRows).toEqual([
+      { line: 2, driverCode: "D-7", sourceRef: "REF-1" },
+      { line: 3, driverCode: "D-8", sourceRef: "" },
+    ]);
+  });
 });

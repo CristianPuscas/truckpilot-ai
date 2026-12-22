@@ -126,6 +126,12 @@ function CorrectionCard({
             <dd className="inline"> · {fmt(c.reviewedAt, tz)}</dd>
           </div>
         ) : null}
+        {c.status === "cancelled" ? (
+          <div data-testid="correction-cancelled-at">
+            <dt className="inline">Cancelled by requester</dt>
+            <dd className="inline"> · {c.cancelledAt ? fmt(c.cancelledAt, tz) : "time not recorded"}</dd>
+          </div>
+        ) : null}
         {c.reviewNote ? (
           <div className="sm:col-span-2">
             <dt className="inline">Review note: </dt>

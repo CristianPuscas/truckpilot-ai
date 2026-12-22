@@ -257,7 +257,9 @@ export type DataQualityCode =
   | "inconsistent_special_category"
   | "adverse_flag_on_non_driving"
   | "invalid_timezone"
-  | "invalid_day_start";
+  | "invalid_day_start"
+  /** Not emitted by computeHos: added by the service layer (src/server/services/hos-window.ts). */
+  | "log_possibly_incomplete";
 
 export interface DataQualityIssue {
   code: DataQualityCode;

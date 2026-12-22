@@ -158,7 +158,7 @@ function EngineComparison({ preview }: { preview: CorrectionPreview }) {
       ) : null}
       {!preview.withinWindow ? (
         <p className="mt-1 text-xs text-muted-foreground">
-          The change is older than the engine&apos;s 9-day input window, so current clocks are not affected.
+          The change is older than the HOS input window (reporting days plus the cycle window), so current clocks are not affected.
         </p>
       ) : null}
       <p className="mt-2 text-[11px] text-muted-foreground">

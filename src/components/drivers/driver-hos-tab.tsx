@@ -37,7 +37,7 @@ export function DriverHosTab({ data }: { data: DriverHos }) {
         variant="card"
         icon={Clock}
         title="No duty-status events on record"
-        description="This driver has no effective duty events in the last 9 days, so no HOS clocks are shown. Events come from manual entry by Admin/Safety, ELD imports and approved corrections."
+        description="This driver has no effective duty events on record, so no HOS clocks are shown. Events come from manual entry by Admin/Safety, ELD imports and approved corrections."
         action={links}
       />
     );

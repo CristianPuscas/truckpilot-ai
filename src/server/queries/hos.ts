@@ -13,7 +13,6 @@ import type {
 } from "@/components/hos/types";
 import { parseTableParams, type SortState } from "@/components/shared/data-table/search-params";
 import {
-  computeHos,
   dutyEventsFromRows,
   hosConfigFromSettings,
   type DutyEventInput,
@@ -28,11 +27,13 @@ import { requireStaff, type StaffSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
 import { uuidSchema } from "@/lib/validation/common";
+import { computeHosForWindow, hosInputWindowStart } from "@/server/services/hos-window";
 
 /**
  * HOS reads for the fleet board, the driver HOS page and the cycle calculator
  * (ARCHITECTURE_PLAN §7 PHASE 3). Every number shown comes from `computeHos`:
- *   effective events (v_duty_events_effective, user JWT → RLS) for now − 9 days
+ *   effective events (v_duty_events_effective, user JWT → RLS) for the shared
+ *   input window (services/hos-window.ts: 8 reporting days + cycle days + 1)
  *   plus the last event before that window, the company HOS settings
  *   (`hosConfigFromSettings`) and the driver's timezone (falls back to the
  *   home-terminal timezone when the driver has none or it is invalid).
@@ -40,11 +41,8 @@ import { uuidSchema } from "@/lib/validation/common";
  * as any stored snapshot (hos_calculations); nothing here writes.
  */
 
-const MS_PER_DAY = 86_400_000;
 /** §395.3(a)(3)(ii): driving minutes before the 30-minute break (engine constant). */
 const BREAK_AFTER_DRIVING_MIN = US_PROPERTY_LIMITS.breakAfterDrivingMin;
-/** The engine needs ≥ 8 days before `now`; the plan loads now − 9 days (+ the prior event). */
-export const HOS_LOOKBACK_DAYS = 9;
 /** PostgREST `max_rows`; larger reads are paged. */
 const PAGE = 1000;
 
@@ -157,8 +155,12 @@ async function loadPriorEvent(driverId: string, beforeIso: string): Promise<Even
   return (data as EventRow | null) ?? null;
 }
 
-async function loadEventsByDriver(driverIds: string[], now: number): Promise<Map<string, EventRow[]>> {
-  const fromIso = new Date(now - HOS_LOOKBACK_DAYS * MS_PER_DAY).toISOString();
+async function loadEventsByDriver(
+  driverIds: string[],
+  now: number,
+  config: HosRulesetConfig,
+): Promise<Map<string, EventRow[]>> {
+  const fromIso = new Date(hosInputWindowStart(now, config)).toISOString();
   const [rows, priors] = await Promise.all([
     loadWindowEvents(driverIds, fromIso),
     Promise.all(driverIds.map((id) => loadPriorEvent(id, fromIso))),
@@ -252,7 +254,8 @@ export async function getHosBoard(params: HosBoardParams): Promise<HosBoard> {
   let query = supabase
     .from("v_drivers_list")
     .select("id, full_name, driver_code, timezone, dispatcher_id, dispatcher_name, employment_status")
-    .neq("employment_status", "terminated")
+    // The board is "every active driver": on-leave / inactive / terminated drivers are not counted.
+    .eq("employment_status", "active")
     .order("full_name");
   if (params.scope === "mine") query = query.eq("dispatcher_id", staff.userId);
   const { data, error } = await query;
@@ -263,12 +266,13 @@ export async function getHosBoard(params: HosBoardParams): Promise<HosBoard> {
   const events = await loadEventsByDriver(
     drivers.map((d) => d.id),
     now,
+    settings.config,
   );
 
   const all: HosBoardRow[] = drivers.map((d) => {
     const rows = events.get(d.id) ?? [];
     const tz = driverTimezone(d.timezone, settings.homeTerminalTimezone);
-    const r = computeHos({ events: engineEvents(rows), now, timezone: tz, config: settings.config });
+    const r = computeHosForWindow({ events: engineEvents(rows), now, timezone: tz, config: settings.config }, rows);
     const last = rows.length ? rows.reduce((a, b) => (b.started_at > a.started_at ? b : a)) : null;
     return {
       driverId: d.id,
@@ -348,7 +352,7 @@ export async function getHosBoard(params: HosBoardParams): Promise<HosBoard> {
     alert: (a, b) => {
       const ra = a.hasData ? ALERT_RANK[a.result.alertLevel] : 4;
       const rb = b.hasData ? ALERT_RANK[b.result.alertLevel] : 4;
-      return dir * (ra - rb) || a.result.clocks.availableDrivingNowMin - b.result.clocks.availableDrivingNowMin || byName(a, b);
+      return dir * (ra - rb) || a.result.clocks.availableBeforeBreakMin - b.result.clocks.availableBeforeBreakMin || byName(a, b);
     },
     status: (a, b) => dir * (a.result.currentStatus ?? "~").localeCompare(b.result.currentStatus ?? "~") || byName(a, b),
     drive: num((r) => r.result.clocks.driveRemainingMin),
@@ -399,7 +403,7 @@ export const loadDriverHosInput = cache(async (driverId: string): Promise<Driver
   const d = data as BoardDriver;
   const tz = driverTimezone(d.timezone, settings.homeTerminalTimezone);
   const now = Date.now();
-  const rows = (await loadEventsByDriver([d.id], now)).get(d.id) ?? [];
+  const rows = (await loadEventsByDriver([d.id], now, settings.config)).get(d.id) ?? [];
   return {
     driver: {
       id: d.id,
@@ -422,7 +426,7 @@ export const getDriverHos = cache(async (driverId: string): Promise<DriverHos | 
   const input = await loadDriverHosInput(driverId);
   if (!input) return null;
   const { driver, now, settings, rows, events } = input;
-  const result = computeHos({ events, now, timezone: driver.timezone, config: settings.config });
+  const result = computeHosForWindow({ events, now, timezone: driver.timezone, config: settings.config }, rows);
   return {
     driver,
     now,

@@ -23,7 +23,7 @@ export type {
   HosSummary,
 } from "./hos-core";
 
-/** Effective events (now − 9 days + the last event before), settings and driver tz. */
+/** Effective events (shared input window, see ./hos-window.ts, + the last event before), settings and driver tz. */
 export async function getHosInput(driverId: string, nowMs: number = Date.now()) {
   return core.loadHosInput(createAdminClient(), driverId, nowMs);
 }

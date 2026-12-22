@@ -72,6 +72,8 @@ export type EldParseResult = {
   rows: EldParsedRow[];
   /** Row-level errors (a row can have several). */
   errors: EldRowError[];
+  /** Raw driver code / source_ref of every row with errors (for the preview table). */
+  invalidRows: { line: number; driverCode: string; sourceRef: string }[];
 };
 
 /**
@@ -169,7 +171,7 @@ export function normalizeEldStatus(value: string): DutyStatusValue | null {
  * rejected with the same 5-minute tolerance as the DB trigger).
  */
 export function parseEldCsv(text: string, { nowMs }: { nowMs: number }): EldParseResult {
-  const result: EldParseResult = { fileErrors: [], totalRows: 0, rows: [], errors: [] };
+  const result: EldParseResult = { fileErrors: [], totalRows: 0, rows: [], errors: [], invalidRows: [] };
   const bytes = new TextEncoder().encode(text).length;
   if (bytes > ELD_IMPORT_LIMITS.maxBytes) {
     result.fileErrors.push(
@@ -221,6 +223,7 @@ export function parseEldCsv(text: string, { nowMs }: { nowMs: number }): EldPars
         message: `Expected ${header.length} columns, found ${cells.length}. Quote values that contain commas.`,
       });
       result.errors.push(...errs);
+      result.invalidRows.push({ line, driverCode: get("driver_code").toUpperCase().slice(0, 40), sourceRef: get("source_ref").slice(0, 100) });
       continue;
     }
 
@@ -279,6 +282,7 @@ export function parseEldCsv(text: string, { nowMs }: { nowMs: number }): EldPars
 
     if (errs.length) {
       result.errors.push(...errs);
+      result.invalidRows.push({ line, driverCode: driverCode.slice(0, 40), sourceRef: sourceRef.slice(0, 100) });
       continue;
     }
     result.rows.push({

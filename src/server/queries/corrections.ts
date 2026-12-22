@@ -16,7 +16,7 @@ import type { CorrectionStatus } from "@/lib/validation/corrections";
 const SELECT = `id, kind, status, driver_id, target_event_id, original_snapshot,
   proposed_status, proposed_started_at, proposed_special_category, proposed_adverse_driving,
   proposed_location_text, proposed_notes, reason, requested_by, requested_at,
-  reviewed_by, reviewed_at, review_note, applied_event_id,
+  reviewed_by, reviewed_at, review_note, applied_event_id, cancelled_at,
   driver:drivers!duty_event_corrections_driver_id_fkey(full_name, driver_code, timezone),
   requester:profiles!duty_event_corrections_requested_by_fkey(full_name),
   reviewer:profiles!duty_event_corrections_reviewed_by_fkey(full_name)`;
@@ -56,6 +56,7 @@ type Row = {
   reviewed_at: string | null;
   review_note: string | null;
   applied_event_id: string | null;
+  cancelled_at: string | null;
   driver: { full_name: string; driver_code: string; timezone: string } | null;
   requester: { full_name: string } | null;
   reviewer: { full_name: string } | null;
@@ -92,16 +93,28 @@ function toView(r: Row): CorrectionView {
     reviewedAt: r.reviewed_at,
     reviewNote: r.review_note,
     appliedEventId: r.applied_event_id,
+    cancelledAt: r.cancelled_at,
   };
 }
 
-export async function listCorrections(
-  opts: { driverId?: string; status?: CorrectionStatus | "all"; limit?: number } = {},
-): Promise<CorrectionView[]> {
+export type CorrectionFilter = {
+  driverId?: string;
+  /** Only these drivers (e.g. the drivers a dispatcher dispatches). */
+  driverIds?: string[];
+  /** Only requests made by this user. */
+  requestedBy?: string;
+  status?: CorrectionStatus | "all";
+  limit?: number;
+};
+
+export async function listCorrections(opts: CorrectionFilter = {}): Promise<CorrectionView[]> {
   await requireStaff();
+  if (opts.driverIds && opts.driverIds.length === 0) return [];
   const supabase = await createClient();
   let q = supabase.from("duty_event_corrections").select(SELECT);
   if (opts.driverId) q = q.eq("driver_id", opts.driverId);
+  if (opts.driverIds) q = q.in("driver_id", opts.driverIds);
+  if (opts.requestedBy) q = q.eq("requested_by", opts.requestedBy);
   if (opts.status && opts.status !== "all") q = q.eq("status", opts.status);
   const { data, error } = await q
     .order("status", { ascending: true }) // enum order: pending first
@@ -112,9 +125,7 @@ export async function listCorrections(
 }
 
 /** Everything the corrections list / review queue component needs. */
-export async function getCorrectionQueue(
-  opts: { driverId?: string; status?: CorrectionStatus | "all"; limit?: number } = {},
-): Promise<CorrectionQueue> {
+export async function getCorrectionQueue(opts: CorrectionFilter = {}): Promise<CorrectionQueue> {
   const staff = await requireStaff();
   const supabase = await createClient();
   const [corrections, settings] = await Promise.all([
@@ -130,11 +141,36 @@ export async function getCorrectionQueue(
 }
 
 export async function countPendingCorrections(driverId?: string): Promise<number> {
+  return (await countCorrectionsByStatus({ driverId })).pending;
+}
+
+/** Counts per status for a filter (exact, not limited): the corrections view's filter badges. */
+export async function countCorrectionsByStatus(
+  opts: Omit<CorrectionFilter, "status" | "limit"> = {},
+): Promise<Record<CorrectionStatus, number>> {
+  await requireStaff();
+  const statuses = ["pending", "approved", "rejected", "cancelled"] as const;
+  if (opts.driverIds && opts.driverIds.length === 0) return { pending: 0, approved: 0, rejected: 0, cancelled: 0 };
+  const supabase = await createClient();
+  const counts = await Promise.all(
+    statuses.map(async (status) => {
+      let q = supabase.from("duty_event_corrections").select("id", { count: "exact", head: true }).eq("status", status);
+      if (opts.driverId) q = q.eq("driver_id", opts.driverId);
+      if (opts.driverIds) q = q.in("driver_id", opts.driverIds);
+      if (opts.requestedBy) q = q.eq("requested_by", opts.requestedBy);
+      const { count, error } = await q;
+      if (error) throw new Error(`duty_event_corrections: ${error.message}`);
+      return [status, count ?? 0] as const;
+    }),
+  );
+  return Object.fromEntries(counts) as Record<CorrectionStatus, number>;
+}
+
+/** Ids of the drivers a dispatcher dispatches (dashboard scope "mine"). */
+export async function listDispatchedDriverIds(dispatcherId: string): Promise<string[]> {
   await requireStaff();
   const supabase = await createClient();
-  let q = supabase.from("duty_event_corrections").select("id", { count: "exact", head: true }).eq("status", "pending");
-  if (driverId) q = q.eq("driver_id", driverId);
-  const { count, error } = await q;
-  if (error) throw new Error(`duty_event_corrections: ${error.message}`);
-  return count ?? 0;
+  const { data, error } = await supabase.from("drivers").select("id").eq("dispatcher_id", dispatcherId);
+  if (error) throw new Error(`drivers: ${error.message}`);
+  return (data ?? []).map((d) => d.id);
 }

@@ -62,7 +62,8 @@ interface HosRulesetConfig {
 `DutyStatus` and the special categories are the DB enums `duty_status` and
 `special_driving_category`. Feed the engine **effective** events only
 (`v_duty_events_effective`) covering at least 8 days before `now` plus the last event
-before that window (the plan loads `now − 9 days`).
+before that window. The services load more — the reporting window plus the cycle
+window (`src/server/services/hos-window.ts`, 17 days for 70/8): see §7.
 
 ### Output (`HosResult`, abridged; see `types.ts` for every field)
 
@@ -203,3 +204,76 @@ Run: `npx vitest run src/domain/hos --coverage --coverage.include='src/domain/ho
   `assumptions` and `notApplied` and must not do arithmetic on hours.
 - "What-if": clone the event list, add hypothetical events, and run `computeHos` again;
   label the output as a projection.
+
+### Service notes (src/server/services/hos-window.ts, hos-core.ts)
+
+These rules live in the service layer; the engine is unchanged by them.
+
+**Input window (one helper for every read and write path).** Violations are reported for
+driving that ended in the last 8 days, and the cycle check for driving at instant *t* sums
+on-duty time over the 7/8 carrier days ending with *t*'s day. So the board, the driver
+page, the cycle calculator / what-if, the correction dry run and the snapshot service all
+load `hosInputWindowDays(config)` = 8 reporting days + cycle days + 1 = **17 days (70/8),
+16 days (60/7)** of effective events, plus the last event before that window.
+
+**History coverage.** When older events were cut off (an event exists before the window),
+hours before the earliest loaded event are unknown and the engine counts them as zero.
+A cycle violation whose cycle window (bounded conservatively as `start − cycle days − 1 h`,
+DST slack) reaches before that point would be undercounted and would drift as `now`
+advances, so it is **not reported**: it is removed from `violations` and an
+`insufficient_history` data-quality issue (warning) names it. A 34-hour restart found in
+the loaded data before the violation makes the window covered. With 17 days loaded every
+violation that starts inside the 8-day reporting window is covered, so its start,
+over-by and row identity (`driver, rule, occurred_at`) are stable across recomputes.
+Known limit: a single "shift" with no 10-hour rest for more than 8 days that started
+before the window can still produce a merged violation whose start moves; such a log is
+not plausible and is flagged by the checks below.
+
+**Open trailing segment.** The newest event is assumed to continue until `now`. A trailing
+driving or on-duty segment longer than the 14-hour window (`TRAILING_SEGMENT_PLAUSIBLE_MIN`)
+adds `log_possibly_incomplete` (warning): the log is probably being back-filled or is
+missing its next status. Violations are still shown in the snapshot and the UI.
+
+**Recording rule (what is persisted to `violations` and notified).** The engine result is
+always shown live; a computed violation is *recorded* (inserted, reopened, notified) only
+when all of these hold, otherwise it is *held* (`ComputeOutcome.violations.held`):
+
+1. it is not `provisional` (a pending split-sleeper period could cancel it);
+2. the driver's log has **settled**: no manual or ELD-imported `duty_status_events` row
+   was created for the driver in the last `HOS_LOG_SETTLE_MIN` = 15 minutes (the table is
+   append-only, so `created_at` is when someone last wrote the log). Approved corrections
+   and voids (origin `correction`) are reviewed, deliberate changes and apply at once;
+   approving a series of insert corrections one by one is therefore not covered by the
+   settle period;
+3. if it is `ongoing` (it rests on the open trailing driving segment), that segment is
+   plausible (≤ 14 h, i.e. no `log_possibly_incomplete`).
+
+Threshold warnings (`hos_warning` notifications) follow rules 2 and 3 too. Held violations
+are re-evaluated by `ensureFreshSnapshots` (dashboard, every ≤ 15 minutes per driver), so a
+genuine violation — a driver who is actually driving past a limit with a current log — is
+recorded and notified at the latest one snapshot cycle after the log settles; a log entered
+event by event, in any order, is judged only once it is complete. Rows are never closed
+while the log is settling either. The seed backdates `created_at` to `started_at` so the
+demo log reads as recorded live.
+
+**Superseded violations.** An open / under-review engine row inside the reporting window
+that the engine no longer finds (after a correction or a completed entry; the log has
+settled; for cycle rows the window is covered) is **closed**: `status = 'resolved'`,
+`resolution_note` "Auto-resolved: …", `details.resolution = 'superseded_by_recalc'`,
+`details.superseded_by_recalc = true` (row-level audit trigger records the change; admins
+and safety get an info notification). If the engine finds the same violation again, the
+row is reopened. Check constraint `violations_superseded_not_open` makes sure such a row
+never counts as open (`get_dashboard_stats.open_violations`). Rows Safety reviewed
+(confirmed / dismissed / manually resolved) are never touched.
+
+**Update throttling.** An open row is rewritten (and audited) only on a material change:
+severity, the `ongoing` / `provisional` flags, a missing end, or — while ongoing — growth of
+at least `ONGOING_UPDATE_STEP_MIN` = 15 minutes. When the driving has ended, one write
+brings the row to its final values.
+
+**Display.** Violation and warning notification bodies show durations as h:mm
+(`formatHm`); explain text uses rule names (`VIOLATION_LABEL`, e.g. "70-hour/8-day cycle"),
+never raw codes. The primary "drivable now" figure everywhere (driver page card, board,
+Explain headline) is `clocks.availableBeforeBreakMin`; `availableDrivingNowMin` is shown as
+the secondary "in total with a 30-minute break" when the break is what limits it.
+

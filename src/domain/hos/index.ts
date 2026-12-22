@@ -3,7 +3,7 @@
  * Pure TypeScript: no I/O, no clock, no environment.
  */
 export { computeHos } from "./compute";
-export { explainHos } from "./explain";
+export { explainHos, VIOLATION_LABEL } from "./explain";
 export { ASSUMPTIONS, HOS_DISCLAIMER } from "./assumptions";
 export {
   CFR,

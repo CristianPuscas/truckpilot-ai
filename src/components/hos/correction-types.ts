@@ -51,6 +51,8 @@ export type CorrectionView = {
   reviewedAt: string | null;
   reviewNote: string | null;
   appliedEventId: string | null;
+  /** When the requester cancelled it (status cancelled). */
+  cancelledAt: string | null;
 };
 
 export type CorrectionQueue = {
