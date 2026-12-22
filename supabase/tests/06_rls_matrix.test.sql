@@ -350,7 +350,7 @@ select throws_ok($$select app.notify_roles('{admin}', 'system', 'info', 't')$$, 
 select lives_ok($$select public.log_audit_event('report.exported', 'loads', null, '{"format":"csv"}')$$, 'staff can log semantic audit events');
 select throws_ok($$select public.log_audit_event('DROP TABLE')$$, '22023', null, 'audit action format is validated');
 select pg_temp.as_postgres();
-select results_eq($$select actor_id, actor_role::text, context ->> 'format' from public.audit_logs where action = 'report.exported'$$,
+select results_eq($$select actor_id, actor_role::text, context ->> 'format' from public.audit_logs where action = 'report.exported' and occurred_at = now()$$,
                   $$values ('a0000000-0000-4000-8000-000000000002'::uuid, 'dispatcher', 'csv')$$,
                   'semantic audit event carries the real actor');
 select pg_temp.as_anon();

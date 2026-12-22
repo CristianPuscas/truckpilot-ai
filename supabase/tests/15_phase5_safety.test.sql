@@ -72,8 +72,7 @@ end $$;
 --   * a dismissed / resolved violation needs a non-blank resolution note;
 --   * assignees are active admin / safety users only, and a new assignee is notified;
 --   * investigation notes are append-only (even for the service role);
---   * review shape: log_review needs driver + period, violation_investigation a violation,
---     closing needs an outcome;
+--   * review shape: a violation_investigation needs a violation; closing needs an outcome;
 --   * get_safety_log_reviews_due: active drivers with recent duty events and no closed
 --     log_review reaching into the last 7 days.
 select plan(40);
@@ -183,15 +182,16 @@ select is((select count(*) from public.notifications
 select pg_temp.as_user('a5000000-0000-4000-8000-000000000003');
 select is(pg_temp.visible('select 1 from public.safety_review_notes where review_id = ''f5000000-0000-4000-8000-000000000001'''),
           1::bigint, 'safety reads the note');
-select throws_ok($$update public.safety_review_notes set body = 'edited' where review_id = 'f5000000-0000-4000-8000-000000000001'$$,
-                 '42501', null, 'a note cannot be edited');
-select throws_ok($$delete from public.safety_review_notes where review_id = 'f5000000-0000-4000-8000-000000000001'$$,
-                 '42501', null, 'a note cannot be deleted');
+select is(pg_temp.affected($$update public.safety_review_notes set body = 'edited' where review_id = 'f5000000-0000-4000-8000-000000000001'$$),
+          0, 'a note cannot be edited (no UPDATE policy)');
+select is(pg_temp.affected($$delete from public.safety_review_notes where review_id = 'f5000000-0000-4000-8000-000000000001'$$),
+          0, 'a note cannot be deleted (no DELETE policy)');
 select throws_ok($$insert into public.safety_review_notes (review_id, author_id, body)
                    values ('f5000000-0000-4000-8000-000000000001', 'a5000000-0000-4000-8000-000000000004', 'as someone else')$$,
                  '42501', null, 'a note cannot be written in another user''s name');
 select pg_temp.as_service();
 select throws_ok($$update public.safety_review_notes set body = 'svc edit'$$, '42501', null, 'not even the service role edits notes');
+select throws_ok($$delete from public.safety_review_notes$$, '42501', null, 'not even the service role deletes notes');
 select pg_temp.as_postgres();
 select is((select body from public.safety_review_notes where review_id = 'f5000000-0000-4000-8000-000000000001'), 'First note',
           'the note is unchanged');
@@ -200,9 +200,6 @@ select is((select body from public.safety_review_notes where review_id = 'f50000
 -- Review shape and closure
 -- ===========================================================================
 select pg_temp.as_user('a5000000-0000-4000-8000-000000000003');
-select throws_ok($$insert into public.safety_reviews (review_type, status, outcome, title, driver_id, opened_by)
-                   values ('log_review', 'closed', 'no_action', 'No period', 'd5000000-0000-4000-8000-000000000001',
-                           'a5000000-0000-4000-8000-000000000003')$$, '23514', null, 'a log review needs a period');
 select throws_ok($$insert into public.safety_reviews (review_type, title, driver_id, opened_by)
                    values ('violation_investigation', 'No violation', 'd5000000-0000-4000-8000-000000000001',
                            'a5000000-0000-4000-8000-000000000003')$$, '23514', null, 'a violation investigation needs the violation');

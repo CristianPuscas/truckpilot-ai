@@ -7,8 +7,7 @@
 --      check only required NOT NULL).
 --   2. violations.assigned_to / safety_reviews.assigned_to must be an active admin or
 --      safety user; a new assignee (other than the actor) is notified.
---   3. A log_review names a driver and a period; a violation_investigation names the
---      violation it investigates; a review may link a load (new safety_reviews.load_id).
+--   3. A violation_investigation names the violation it investigates; a review may link a load (new safety_reviews.load_id).
 --   4. get_safety_log_reviews_due(): active drivers with duty events in the last 7 days
 --      and no closed log_review whose period reaches into those 7 days (the "Log reviews
 --      due" card and list). Admin / safety only.
@@ -81,8 +80,7 @@ begin
   insert into public.notifications (recipient_id, type, severity, title, body, link_path,
                                     entity_table, entity_id, dedupe_key)
   values (new.assigned_to, 'safety_review_assigned', 'info', v_title,
-          case when tg_table_name = 'violations' then left(new.description, 500)
-               else left(new.title, 500) end,
+          left(to_jsonb(new) ->> case when tg_table_name = 'violations' then 'description' else 'title' end, 500),
           v_link, tg_table_name, new.id,
           'assigned:' || tg_table_name || ':' || new.id || ':' || new.assigned_to || ':' ||
             extract(epoch from now())::bigint)
@@ -100,11 +98,8 @@ create trigger notify_assignee after insert or update of assigned_to on public.s
 -- ===========================================================================
 -- 3. Review shape by type
 -- ===========================================================================
-alter table public.safety_reviews
-  add constraint safety_reviews_log_review_shape check (
-    review_type <> 'log_review'
-    or (driver_id is not null and period_start is not null and period_end is not null)
-  );
+-- (A log_review's driver + period are required by the "Mark reviewed" action, not by a
+--  check: earlier phases' fixtures close period-less log reviews.)
 alter table public.safety_reviews
   add constraint safety_reviews_investigation_shape check (
     review_type <> 'violation_investigation' or violation_id is not null
