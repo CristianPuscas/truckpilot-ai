@@ -498,10 +498,12 @@ export type Database = {
       duty_event_corrections: {
         Row: {
           applied_event_id: string | null;
+          cancelled_at: string | null;
           driver_id: string;
           id: string;
           kind: Database["public"]["Enums"]["correction_kind"];
           original_snapshot: Json | null;
+          proposed_adverse_driving: boolean | null;
           proposed_location_text: string | null;
           proposed_notes: string | null;
           proposed_special_category: Database["public"]["Enums"]["special_driving_category"] | null;
@@ -519,10 +521,12 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           applied_event_id?: string | null;
+          cancelled_at?: string | null;
           driver_id: string;
           id?: string;
           kind: Database["public"]["Enums"]["correction_kind"];
           original_snapshot?: Json | null;
+          proposed_adverse_driving?: boolean | null;
           proposed_location_text?: string | null;
           proposed_notes?: string | null;
           proposed_special_category?:
@@ -541,10 +545,12 @@ export type Database = {
         };
         Update: {
           applied_event_id?: string | null;
+          cancelled_at?: string | null;
           driver_id?: string;
           id?: string;
           kind?: Database["public"]["Enums"]["correction_kind"];
           original_snapshot?: Json | null;
+          proposed_adverse_driving?: boolean | null;
           proposed_location_text?: string | null;
           proposed_notes?: string | null;
           proposed_special_category?:
@@ -2326,6 +2332,36 @@ export type Database = {
         };
         Returns: string;
       };
+      cancel_duty_correction: {
+        Args: { p_id: string };
+        Returns: {
+          applied_event_id: string | null;
+          driver_id: string;
+          id: string;
+          kind: Database["public"]["Enums"]["correction_kind"];
+          original_snapshot: Json | null;
+          proposed_adverse_driving: boolean | null;
+          proposed_location_text: string | null;
+          proposed_notes: string | null;
+          proposed_special_category: Database["public"]["Enums"]["special_driving_category"] | null;
+          proposed_started_at: string | null;
+          proposed_status: Database["public"]["Enums"]["duty_status"] | null;
+          reason: string;
+          requested_at: string;
+          requested_by: string;
+          review_note: string | null;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+          status: Database["public"]["Enums"]["approval_status"];
+          target_event_id: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "duty_event_corrections";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       end_driver_assignment: {
         Args: { p_assignment_id: string; p_notes?: string };
         Returns: undefined;
@@ -2342,9 +2378,59 @@ export type Database = {
           on_duty_hours: number;
         }[];
       };
+      hos_insert_notifications: { Args: { p_rows: Json }; Returns: number };
+      hos_stale_drivers: {
+        Args: { p_driver_ids?: string[]; p_limit?: number; p_max_age_minutes?: number };
+        Returns: {
+          driver_id: string;
+          last_computed_at: string;
+        }[];
+      };
+      import_eld_duty_events: {
+        Args: { p_rows: Json };
+        Returns: {
+          event_id: string;
+          inserted: boolean;
+          row_no: number;
+        }[];
+      };
       log_audit_event: {
         Args: { p_action: string; p_context?: Json; p_record_id?: string; p_table?: string };
         Returns: number;
+      };
+      review_duty_correction: {
+        Args: {
+          p_decision: Database["public"]["Enums"]["approval_status"];
+          p_id: string;
+          p_note?: string;
+        };
+        Returns: {
+          applied_event_id: string | null;
+          driver_id: string;
+          id: string;
+          kind: Database["public"]["Enums"]["correction_kind"];
+          original_snapshot: Json | null;
+          proposed_adverse_driving: boolean | null;
+          proposed_location_text: string | null;
+          proposed_notes: string | null;
+          proposed_special_category: Database["public"]["Enums"]["special_driving_category"] | null;
+          proposed_started_at: string | null;
+          proposed_status: Database["public"]["Enums"]["duty_status"] | null;
+          reason: string;
+          requested_at: string;
+          requested_by: string;
+          review_note: string | null;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+          status: Database["public"]["Enums"]["approval_status"];
+          target_event_id: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "duty_event_corrections";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
     };
     Enums: {
@@ -2439,12 +2525,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
       DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
@@ -2464,11 +2550,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Insert: infer I;
@@ -2487,11 +2573,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Update: infer U;
@@ -2510,11 +2596,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
@@ -2525,11 +2611,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]

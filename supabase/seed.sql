@@ -113,11 +113,13 @@ select d.id, cd.id, t.id, tr.id, now() - (x.from_days || ' days')::interval,
 create function pg_temp.ev(p_code text, p_at timestamptz, p_status public.duty_status,
                            p_origin public.duty_event_origin default 'eld_import', p_loc text default null)
 returns void language sql as $$
-  insert into public.duty_status_events (driver_id, status, started_at, origin, location_text, source_ref, notes)
+  -- created_at = when the event happened: the demo log reads as recorded live (the HOS
+  -- service only records violations once a driver's log has settled, docs/HOS_ENGINE.md §7).
+  insert into public.duty_status_events (driver_id, status, started_at, origin, location_text, source_ref, notes, created_at)
   select d.id, p_status, p_at, p_origin, p_loc,
          case when p_origin = 'eld_import'
               then 'DEMO-ELD-' || p_code || '-' || floor(extract(epoch from p_at))::bigint end,
-         'DEMO DATA — fictitious'
+         'DEMO DATA — fictitious', least(p_at, now())
     from public.drivers d where d.driver_code = p_code
 $$;
 
@@ -151,13 +153,16 @@ declare
   k   int;
   rec record;
 begin
-  -- Background history: one shift per day, days 9..2 ago (driver-specific start offset).
+  -- Background history: one 9.5 h on-duty shift per day, days 9..2 ago (driver-specific
+  -- start offset), with days 5 and 4 off (a 34 h restart "weekend"), so the 70 h/8-day
+  -- cycle stays realistic (8 straight days would be 76 h and a cycle violation).
   for rec in select * from (values
       ('DEMO-001', 6), ('DEMO-002', 7), ('DEMO-003', 8), ('DEMO-004', 5),
       ('DEMO-005', 9), ('DEMO-006', 4), ('DEMO-008', 10)) v(code, off_h)
   loop
     perform pg_temp.ev(rec.code, n - make_interval(days => 9, hours => rec.off_h + 12), 'off_duty');
     for k in reverse 9..2 loop
+      continue when k in (5, 4);
       perform pg_temp.std_day(rec.code, n - make_interval(days => k, hours => rec.off_h));
     end loop;
   end loop;

@@ -16,6 +16,9 @@ if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
+  // Every spec shares one database: files running side by side change each other's counts
+  // (e.g. a Phase 3 spec puts a QA driver on "Driving" while the dashboard-count spec runs).
+  workers: 1,
   retries: 0,
   reporter: "list",
   use: {

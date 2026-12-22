@@ -1,4 +1,4 @@
-import { ArrowLeft, Clock, FileText, Route } from "lucide-react";
+import { ArrowLeft, FileText, Route } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { AssignmentHistory } from "@/components/drivers/assignment-history";
 import { DriverAuditHistory } from "@/components/drivers/driver-audit-history";
 import { DriverDetailActions } from "@/components/drivers/driver-detail-actions";
+import { DriverHosTab } from "@/components/drivers/driver-hos-tab";
 import { DriverOverview, type AssignmentControls } from "@/components/drivers/driver-overview";
 import { DriverTabs, type DriverTab } from "@/components/drivers/driver-tabs";
 import type { DriverFormDriver } from "@/components/drivers/types";
@@ -16,6 +17,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { can } from "@/lib/auth/permissions";
 import { requireRole } from "@/lib/auth/session";
+import { getDriverHos } from "@/server/queries/hos";
 import {
   getAssignmentOptions,
   getComplianceContext,
@@ -42,12 +44,13 @@ export default async function DriverPage({ params, searchParams }: PageProps<"/d
   const canAssign = can(staff.role, "assignments.write");
   const canAudit = can(staff.role, "audit.read");
 
-  const [compliance, assignments, dispatchers, options, audit] = await Promise.all([
+  const [compliance, assignments, dispatchers, options, audit, hos] = await Promise.all([
     getComplianceContext(),
     listDriverAssignments(driver.id),
     listDispatchers(),
     canAssign ? getAssignmentOptions(driver.id) : Promise.resolve(NO_OPTIONS),
     canAudit ? getDriverAuditHistory(driver.id) : Promise.resolve([] as AuditEntry[]),
+    getDriverHos(driver.id),
   ]);
   const now = new Date().toISOString();
   const tz = compliance.timeZone;
@@ -125,14 +128,7 @@ export default async function DriverPage({ params, searchParams }: PageProps<"/d
     {
       value: "hos",
       label: "HOS",
-      content: (
-        <EmptyState
-          variant="card"
-          icon={Clock}
-          title="Hours of Service arrive in Phase 3"
-          description="Duty-status timeline, remaining drive/shift/cycle time and corrections for this driver will appear here once the HOS engine ships. No HOS numbers are approximated."
-        />
-      ),
+      content: hos ? <DriverHosTab data={hos} /> : null,
     },
     {
       value: "documents",
