@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TruckPilot Lite</title>
+<meta name="claude:search" content="TruckPilot Lite is a fleet operations app for a small trucking company: drivers, trucks, trailers, loads, documents and hours of service. The owner logs duty statuses on an ELD-style 24-hour timeline, sees drive, window, break and cycle clocks, tracks loads through a status stepper and gets expiry alerts. It looks like a dispatch dashboard with a navy sidebar and blue accents, in Romanian, Russian or English. Also: HOS calculator, trucking TMS, driver log book.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div id="app">
+  <aside id="side" aria-label="Navigare">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#2563EB"/><rect x="6" y="14" width="17" height="11" rx="1.5" fill="#fff"/><path d="M23 17h7l4 4.5V25H23z" fill="#DBEAFE"/><rect x="25" y="18.5" width="4" height="3" fill="#2563EB"/><circle cx="12" cy="27" r="3" fill="#0B1B33" stroke="#fff" stroke-width="1.5"/><circle cx="29" cy="27" r="3" fill="#0B1B33" stroke="#fff" stroke-width="1.5"/></svg>
+      <div><b>TruckPilot</b><small>Lite</small></div>
+    </div>
+    <nav>
+      <a href="#dashboard" data-route="dashboard"><svg viewBox="0 0 24 24"><path d="M3 13h8V3H3zm10 8h8V11h-8zM3 21h8v-6H3zm10-18v6h8V3z"/></svg><span data-i18n="nav.dashboard">Panou principal</span></a>
+      <a href="#hos" data-route="hos"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span data-i18n="nav.hos">Ore de serviciu (HOS)</span></a>
+      <a href="#cycle" data-route="cycle"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg><span data-i18n="nav.cycle">Calculator de ciclu</span></a>
+      <a href="#drivers" data-route="drivers"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span data-i18n="nav.drivers">Șoferi</span></a>
+      <a href="#fleet" data-route="fleet"><svg viewBox="0 0 24 24"><path d="M2 7h12v9H2zM14 10h4l4 3v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg><span data-i18n="nav.fleet">Flotă</span></a>
+      <a href="#loads" data-route="loads"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></svg><span data-i18n="nav.loads">Curse</span></a>
+      <a href="#documents" data-route="documents"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h8"/></svg><span data-i18n="nav.documents">Documente</span></a>
+      <a href="#reports" data-route="reports"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span data-i18n="nav.reports">Rapoarte</span></a>
+      <a href="#assistant" data-route="assistant"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/></svg><span data-i18n="nav.assistant">Asistent AI</span></a>
+      <a href="#company" data-route="company"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span data-i18n="nav.company">Companie și date</span></a>
+    </nav>
+    <div class="side-foot">
+      <label for="lang" class="sr" data-i18n="company.language">Limbă</label>
+      <select id="lang"><option value="ro">Română</option><option value="ru">Русский</option><option value="en">English</option></select>
+      <span id="syncpill" class="pill connecting">…</span>
+    </div>
+  </aside>
+  <div id="scrim"></div>
+  <div id="work">
+    <header id="top">
+      <button id="menu-btn" class="icon-btn" data-i18n-aria="app.menu" aria-label="Meniu"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+      <h1 id="ptitle">Panou principal</h1>
+    </header>
+    <div id="banner" hidden></div>
+    <main id="main" tabindex="-1"><div class="loading" role="status"><span class="spin"></span>Se încarcă…</div></main>
+    <footer id="disc" data-i18n="hos.disclaimer">Calculele sunt un instrument operațional și nu au fost validate independent pentru conformitate. TruckPilot nu este un ELD înregistrat (49 CFR 395 Subpart B).</footer>
+  </div>
+  <nav id="tabbar" aria-label="Navigare rapidă">
+    <a href="#dashboard" data-route="dashboard"><svg viewBox="0 0 24 24"><path d="M3 13h8V3H3zm10 8h8V11h-8zM3 21h8v-6H3zm10-18v6h8V3z"/></svg><span data-i18n="nav.short.dashboard">Panou</span></a>
+    <a href="#hos" data-route="hos"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span data-i18n="nav.short.hos">HOS</span></a>
+    <a href="#loads" data-route="loads"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></svg><span data-i18n="nav.short.loads">Curse</span></a>
+    <a href="#drivers" data-route="drivers"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span data-i18n="nav.short.drivers">Șoferi</span></a>
+    <button id="more-btn" type="button"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span data-i18n="nav.short.more">Mai mult</span></button>
+  </nav>
+</div>
+<dialog id="dlg" aria-labelledby="dlg-title"></dialog>
+<div id="toasts" aria-live="polite"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
