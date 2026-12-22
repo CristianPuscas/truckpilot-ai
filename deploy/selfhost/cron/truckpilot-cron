@@ -1,7 +1,8 @@
-# TruckPilot AI — system crontab (docs/SELF_HOSTING.md §Cron și backup).
-# Install (as root):
-#   install -m 755 deploy/selfhost/cron/call-cron.sh   /usr/local/bin/truckpilot-cron
-#   install -m 755 deploy/selfhost/backup/backup.sh    /usr/local/bin/truckpilot-backup
+# TruckPilot AI — system crontab (docs/SELF_HOSTING.md §7 Cron și backup).
+# Install (as root, from the repository folder; root-owned copies, so cron never runs
+# files a normal user can edit):
+#   install -d -m 755 /usr/local/lib/truckpilot
+#   install -m 755 deploy/selfhost/cron/call-cron.sh deploy/selfhost/backup/*.sh /usr/local/lib/truckpilot/
 #   install -m 644 deploy/selfhost/cron/truckpilot-cron /etc/cron.d/truckpilot
 # Secrets live in /etc/truckpilot/ops.env (root:root, mode 600), never in this file.
 # Times are in the server's time zone (Oracle Ubuntu images: UTC). Output goes to the
@@ -12,10 +13,10 @@ SHELL=/bin/sh
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 # Daily maintenance (HOS refresh, expiry alerts, pruning, orphan-file cleanup): 09:17 UTC.
-17 9 * * *   root  /usr/local/bin/truckpilot-cron daily  2>&1 | logger -t truckpilot-cron
+17 9 * * *   root  /usr/local/lib/truckpilot/call-cron.sh daily  2>&1 | logger -t truckpilot-cron
 
 # Hourly HOS refresh (records held violations promptly): minute 7 of every hour.
-7 * * * *    root  /usr/local/bin/truckpilot-cron hourly 2>&1 | logger -t truckpilot-cron
+7 * * * *    root  /usr/local/lib/truckpilot/call-cron.sh hourly 2>&1 | logger -t truckpilot-cron
 
 # Database + documents backup (Supabase Free has no automatic backups): 03:41 UTC.
-41 3 * * *   root  /usr/local/bin/truckpilot-backup 2>&1 | logger -t truckpilot-backup
+41 3 * * *   root  /usr/local/lib/truckpilot/backup.sh 2>&1 | logger -t truckpilot-backup

@@ -74,6 +74,10 @@ env vars (which are server-only), cron, first deploy, `npm run bootstrap:admin`,
 assistant, monitoring, incidents, key rotation and restores — is
 **[docs/RUNBOOK.md](docs/RUNBOOK.md)**.
 
+**Free self-hosting** (single company, $0/month: Oracle Cloud Always Free VM + Docker +
+Caddy HTTPS + Supabase Free, with cron and backups): **[docs/SELF_HOSTING.md](docs/SELF_HOSTING.md)**
+(Romanian), files in [`deploy/selfhost/`](deploy/selfhost).
+
 - Scheduled jobs: `vercel.json` calls `/api/cron/daily` (HOS snapshot refresh and
   held-violation re-check, document/CDL/medical expiry alerts, snapshot pruning, upload
   intent and orphan-object cleanup, AI log pruning). `/api/cron/hourly` (HOS refresh

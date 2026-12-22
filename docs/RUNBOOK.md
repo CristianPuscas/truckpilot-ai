@@ -8,6 +8,11 @@ commit or a chat.
 Related: [SECURITY.md](SECURITY.md) · [HOS_ASSUMPTIONS.md](HOS_ASSUMPTIONS.md) ·
 [ARCHITECTURE_PLAN.md](ARCHITECTURE_PLAN.md) §7 PHASE 7.
 
+> **Free alternative to Vercel:** [SELF_HOSTING.md](SELF_HOSTING.md) (Romanian) runs the
+> app in Docker behind Caddy on an Oracle Cloud Always Free VM with Supabase Free, plus
+> system-cron jobs and backups (`deploy/selfhost/`). §1 of this runbook (Supabase project
+> and auth settings) applies to both.
+
 > **Demo seed is never run in production.** `supabase/seed.sql` and
 > `npm run seed:demo-users` are for local / preview databases only. `supabase db push`
 > does not run the seed; never run `supabase db reset --linked` against production.
