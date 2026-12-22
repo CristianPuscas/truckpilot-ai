@@ -66,7 +66,11 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Self-contained server in .next/standalone (server.js + traced node_modules) for the
+  // Docker image in deploy/selfhost (docs/SELF_HOSTING.md). Vercel ignores it.
+  // headers() above is evaluated at BUILD time: NEXT_PUBLIC_SUPABASE_URL and APP_URL must
+  // be set when the image is built (Docker build args), not only when it runs.
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,

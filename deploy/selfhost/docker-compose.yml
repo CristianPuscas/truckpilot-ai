@@ -1,0 +1,80 @@
+# TruckPilot AI — self-hosting stack: Next.js app + Caddy (automatic HTTPS).
+# Database, auth and file storage stay on Supabase (cloud). Guide: docs/SELF_HOSTING.md
+#
+# Always run compose from this folder WITH the env file, so the build args below are filled:
+#   cd deploy/selfhost
+#   docker compose --env-file .env.production up -d --build
+#
+# .env.production is read twice:
+#   1. --env-file  -> fills ${...} below (build args + Caddy site address); only the
+#                     public / non-secret values are referenced here.
+#   2. env_file    -> injects every variable into the running app container (runtime
+#                     secrets). Nothing secret is baked into the image.
+
+name: truckpilot
+
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: deploy/selfhost/Dockerfile
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?set NEXT_PUBLIC_SUPABASE_URL in .env.production and pass --env-file .env.production}
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?set NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.production}
+        APP_URL: ${APP_URL:?set APP_URL in .env.production}
+    image: truckpilot-app:latest
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+    # Not published on the host: only Caddy talks to it (internal network).
+    expose:
+      - "3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login',{redirect:'manual'}).then(r=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      start_period: 40s
+      retries: 3
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    environment:
+      # The public hostname, e.g. truckpilot-firma.duckdns.org -> Caddy obtains a free
+      # Let's Encrypt certificate for it. Use ":80" for plain HTTP on a local network.
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env.production}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data        # certificates + ACME account: keep this volume!
+      - caddy-config:/config
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  caddy-data:
+  caddy-config:

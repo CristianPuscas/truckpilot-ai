@@ -1,0 +1,40 @@
+# TruckPilot AI — Caddy reverse proxy (docs/SELF_HOSTING.md).
+#
+# SITE_ADDRESS (from .env.production via docker-compose.yml):
+#   truckpilot-firma.duckdns.org  -> automatic HTTPS (free Let's Encrypt certificate,
+#                                    renewed automatically; ports 80 + 443 must be open)
+#   :80                            -> plain HTTP, e.g. local network only (option B)
+#
+# Security headers (CSP, HSTS, X-Frame-Options, ...) are set by the app itself
+# (next.config.ts), so they are identical behind any proxy; Caddy does not add or
+# override them. Caddy replaces any client-sent X-Forwarded-For with the real client IP
+# (no trusted_proxies configured), which the app's login throttling relies on.
+
+{
+	# No admin API on a public machine.
+	admin off
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# Uploads go straight to Supabase Storage (signed URLs); requests to the app stay small.
+	request_body {
+		max_size 10MB
+	}
+
+	reverse_proxy app:3000 {
+		# Stream responses immediately (AI assistant events, React streaming).
+		flush_interval -1
+	}
+
+	header {
+		-Server
+		-Via
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

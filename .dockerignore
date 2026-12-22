@@ -1,0 +1,26 @@
+# Build context for deploy/selfhost/Dockerfile (docker compose uses the repo root as context).
+# Keep secrets and local artifacts OUT of the image. Patterns are relative to the repo root
+# (unlike .gitignore, a bare name only matches at the root: use **/ for nested files).
+.git
+.github
+node_modules
+.next
+out
+build
+coverage
+test-results
+playwright-report
+e2e
+docs
+*.md
+!README.md
+**/.env*
+!.env.example
+deploy/
+supabase/.temp
+supabase/.branches
+**/*.pem
+**/*.log
+**/*.tsbuildinfo
+.DS_Store
+.vercel
