@@ -35,8 +35,9 @@ export const optionalPhoneSchema = z
   .refine((value) => value === "" || PHONE_REGEX.test(value), v("phoneInvalid"))
   .transform((v) => (v === "" ? null : v));
 
-/** Optional free text: "" → null. (`_label` is kept for call-site compatibility; the message is generic.) */
-export function optionalText(max: number, _label = "Value") {
+/** Optional free text: "" → null. (The label argument is kept for call sites; the message is generic.) */
+export function optionalText(max: number, ...label: [string?]) {
+  void label;
   return z
     .string()
     .trim()

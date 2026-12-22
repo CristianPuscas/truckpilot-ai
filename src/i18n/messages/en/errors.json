@@ -1,0 +1,58 @@
+{
+  "backToDashboard": "Back to dashboard",
+  "notFound": {
+    "title": "Page not found",
+    "description": "The page or record you're looking for doesn't exist, or it was removed."
+  },
+  "forbidden": {
+    "title": "You don't have access to this page",
+    "description": "Your role doesn't include this module. If you need access, ask an administrator to review your role.",
+    "notice": "You don't have access to that page with your current role.",
+    "dismiss": "Dismiss"
+  },
+  "action": {
+    "sessionExpired": "Your session has expired or your account is inactive. Sign in again.",
+    "changePasswordFirst": "Choose a new password before continuing.",
+    "forbidden": "You don't have permission to perform this action."
+  },
+  "locale": {
+    "unsupported": "This language is not supported.",
+    "saveFailed": "The language was switched on this device, but it couldn't be saved to your profile. Try again."
+  },
+  "validation": {
+    "required": "This field is required",
+    "emailRequired": "Email is required",
+    "emailTooLong": "Email is too long",
+    "emailInvalid": "Enter a valid email address",
+    "phoneTooLong": "Phone number is too long",
+    "phoneInvalid": "Enter a valid phone number, e.g. +1 555-0100",
+    "maxLength": "Must be at most {max} characters",
+    "nameRequired": "Name is required",
+    "stateCode": "Use a 2-letter state code",
+    "timezoneRequired": "Timezone is required",
+    "timezoneInvalid": "Choose a valid IANA timezone, e.g. America/Chicago",
+    "passwordRequired": "Password is required",
+    "passwordMin": "Use at least {min} characters",
+    "passwordMax": "Use at most {max} characters",
+    "passwordSpaces": "Password cannot start or end with a space",
+    "passwordMix": "Mix letters with numbers or symbols",
+    "confirmPassword": "Confirm your password",
+    "confirmNewPassword": "Confirm your new password",
+    "currentPasswordRequired": "Enter your current password",
+    "passwordMismatch": "Passwords do not match",
+    "passwordSameAsCurrent": "Choose a password different from your current one",
+    "roleRequired": "Choose a role",
+    "companyNameRequired": "Company name is required",
+    "usdot": "USDOT number is 1–8 digits",
+    "mc": "MC number is up to 8 digits, optionally prefixed MC-",
+    "cycleRequired": "Choose a cycle",
+    "time24": "Use HH:MM (24-hour)",
+    "numberRequired": "Enter a number",
+    "wholeNumber": "Must be a whole number",
+    "min": "Must be at least {min}",
+    "max": "Must be at most {max}",
+    "speedMin": "Planning speed must be at least {min} mph",
+    "speedMax": "Planning speed must be at most {max} mph",
+    "oneDecimal": "Use at most one decimal place"
+  }
+}

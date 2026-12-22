@@ -19,7 +19,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ROLE_LABELS, type AppRole } from "@/lib/auth/roles";
+import { useT } from "@/i18n/client";
+import { statusLabel } from "@/i18n/status";
+import type { AppRole } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
 import { setUserActive } from "@/server/actions/users";
 
@@ -62,6 +64,8 @@ export function UsersTable({
 }) {
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState<Pending>(null);
+  const t = useT("settings");
+  const common = useT("common");
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -70,9 +74,9 @@ export function UsersTable({
       (u) =>
         u.fullName.toLowerCase().includes(q) ||
         u.email.toLowerCase().includes(q) ||
-        ROLE_LABELS[u.role].toLowerCase().includes(q),
+        statusLabel(common, "role", u.role).toLowerCase().includes(q),
     );
-  }, [users, query]);
+  }, [users, query, common]);
 
   async function runSetActive(user: UserRow, active: boolean) {
     const result = await setUserActive({ userId: user.id, active });
@@ -80,9 +84,10 @@ export function UsersTable({
       toast.error(result.error.message);
       return false;
     }
-    toast.success(active ? `${user.fullName} was reactivated` : `${user.fullName} was deactivated`, {
-      description: active ? "They can sign in again." : "Their sessions were revoked and data access removed.",
-    });
+    toast.success(
+      active ? t("users.reactivated", { name: user.fullName }) : t("users.deactivated", { name: user.fullName }),
+      { description: active ? t("users.reactivatedHelp") : t("users.deactivatedHelp") },
+    );
     return true;
   }
 
@@ -93,24 +98,24 @@ export function UsersTable({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search name, email or role…"
-          aria-label="Search users"
+          placeholder={t("users.searchPlaceholder")}
+          aria-label={t("users.searchLabel")}
           className="sm:max-w-xs"
         />
         <p className="text-xs text-muted-foreground tabular-nums">
-          {users.filter((u) => u.isActive).length} active · {users.length} total
+          {t("users.counts", { active: users.filter((u) => u.isActive).length, total: users.length })}
         </p>
       </div>
 
       {filtered.length === 0 ? (
         <EmptyState
           icon={Users}
-          title={users.length === 0 ? "No users yet" : "No users match your search"}
-          description={users.length === 0 ? "Add your first staff member." : "Try a different name or email."}
+          title={users.length === 0 ? t("users.emptyTitle") : t("users.noMatchTitle")}
+          description={users.length === 0 ? t("users.emptyDescription") : t("users.noMatchDescription")}
           action={
             users.length > 0 ? (
               <Button variant="outline" size="sm" onClick={() => setQuery("")}>
-                Clear search
+                {t("users.clearSearch")}
               </Button>
             ) : undefined
           }
@@ -119,14 +124,14 @@ export function UsersTable({
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="pl-4">User</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Status</TableHead>
+              <TableHead className="pl-4">{t("users.columns.user")}</TableHead>
+              <TableHead>{t("users.columns.role")}</TableHead>
+              <TableHead>{t("users.columns.status")}</TableHead>
               {/* Lower-priority columns give way first so the table fits without scrolling. */}
-              <TableHead className="hidden xl:table-cell">Last sign-in</TableHead>
-              <TableHead className="hidden 2xl:table-cell">Added</TableHead>
+              <TableHead className="hidden xl:table-cell">{t("users.columns.lastSignIn")}</TableHead>
+              <TableHead className="hidden 2xl:table-cell">{t("users.columns.added")}</TableHead>
               <TableHead className={cn("w-12 pr-4", STICKY_ACTIONS)}>
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{common("table.actions")}</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -154,7 +159,7 @@ export function UsersTable({
                           </span>
                           {isSelf ? (
                             <Badge variant="secondary" className="h-5 px-1.5 text-[11px]">
-                              You
+                              {t("users.you")}
                             </Badge>
                           ) : null}
                         </div>
@@ -171,11 +176,11 @@ export function UsersTable({
                     <StatusBadge
                       domain="employment"
                       value={user.isActive ? "active" : "inactive"}
-                      label={user.isActive ? "Active" : "Deactivated"}
+                      label={user.isActive ? t("users.active") : t("users.deactivatedStatus")}
                     />
                   </TableCell>
                   <TableCell className="hidden text-sm tabular-nums xl:table-cell">
-                    {user.lastSignInLabel ?? <span className="text-muted-foreground">Never</span>}
+                    {user.lastSignInLabel ?? <span className="text-muted-foreground">{t("users.never")}</span>}
                   </TableCell>
                   <TableCell className="hidden text-sm tabular-nums 2xl:table-cell">{user.createdLabel}</TableCell>
                   <TableCell
@@ -188,7 +193,7 @@ export function UsersTable({
                   >
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${user.fullName}`}>
+                        <Button variant="ghost" size="icon-sm" aria-label={t("users.actionsFor", { name: user.fullName })}>
                           <MoreHorizontal aria-hidden />
                         </Button>
                       </DropdownMenuTrigger>
@@ -200,7 +205,7 @@ export function UsersTable({
                           onSelect={() => setPending({ kind: "role", user })}
                         >
                           <UserCog aria-hidden />
-                          Change role
+                          {t("users.changeRole")}
                         </DropdownMenuItem>
                         {user.isActive ? (
                           <DropdownMenuItem
@@ -209,12 +214,12 @@ export function UsersTable({
                             onSelect={() => setPending({ kind: "deactivate", user })}
                           >
                             <UserX aria-hidden />
-                            Deactivate
+                            {t("users.deactivate")}
                           </DropdownMenuItem>
                         ) : (
                           <DropdownMenuItem onSelect={() => setPending({ kind: "reactivate", user })}>
                             <UserCheck aria-hidden />
-                            Reactivate
+                            {t("users.reactivate")}
                           </DropdownMenuItem>
                         )}
                         {isSelf || isLastAdmin ? (
@@ -222,9 +227,7 @@ export function UsersTable({
                             <DropdownMenuSeparator />
                             <p className="flex gap-2 px-2 py-1.5 text-xs text-muted-foreground">
                               <ShieldAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                              {isSelf
-                                ? "You can't change your own role or deactivate yourself."
-                                : "The last active admin can't be demoted or deactivated."}
+                              {isSelf ? t("users.selfHint") : t("users.lastAdminHint")}
                             </p>
                           </>
                         ) : null}
@@ -250,9 +253,9 @@ export function UsersTable({
           if (!open) setPending(null);
         }}
         destructive
-        title={pending?.kind === "deactivate" ? `Deactivate ${pending.user.fullName}?` : "Deactivate user?"}
-        description="They are signed out everywhere, can no longer sign in, and lose access to all data immediately. Their history stays in the audit log. You can reactivate them later."
-        confirmLabel="Deactivate"
+        title={t("users.deactivateTitle", { name: pending?.kind === "deactivate" ? pending.user.fullName : "" })}
+        description={t("users.deactivateDescription")}
+        confirmLabel={t("users.deactivate")}
         onConfirm={async () => (pending?.kind === "deactivate" ? runSetActive(pending.user, false) : false)}
       />
       <ConfirmDialog
@@ -260,9 +263,9 @@ export function UsersTable({
         onOpenChange={(open) => {
           if (!open) setPending(null);
         }}
-        title={pending?.kind === "reactivate" ? `Reactivate ${pending.user.fullName}?` : "Reactivate user?"}
-        description="They can sign in again with their existing password and regain access for their role."
-        confirmLabel="Reactivate"
+        title={t("users.reactivateTitle", { name: pending?.kind === "reactivate" ? pending.user.fullName : "" })}
+        description={t("users.reactivateDescription")}
+        confirmLabel={t("users.reactivate")}
         onConfirm={async () => (pending?.kind === "reactivate" ? runSetActive(pending.user, true) : false)}
       />
     </div>

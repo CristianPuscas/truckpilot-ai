@@ -1,0 +1,58 @@
+{
+  "backToDashboard": "Înapoi la panoul principal",
+  "notFound": {
+    "title": "Pagina nu a fost găsită",
+    "description": "Pagina sau înregistrarea căutată nu există ori a fost ștearsă."
+  },
+  "forbidden": {
+    "title": "Nu ai acces la această pagină",
+    "description": "Rolul tău nu include acest modul. Dacă ai nevoie de acces, roagă un administrator să-ți revizuiască rolul.",
+    "notice": "Nu ai acces la pagina respectivă cu rolul actual.",
+    "dismiss": "Închide"
+  },
+  "action": {
+    "sessionExpired": "Sesiunea a expirat sau contul este inactiv. Autentifică-te din nou.",
+    "changePasswordFirst": "Alege o parolă nouă înainte de a continua.",
+    "forbidden": "Nu ai permisiunea de a efectua această acțiune."
+  },
+  "locale": {
+    "unsupported": "Această limbă nu este acceptată.",
+    "saveFailed": "Limba a fost schimbată pe acest dispozitiv, dar nu a putut fi salvată în profil. Încearcă din nou."
+  },
+  "validation": {
+    "required": "Câmp obligatoriu",
+    "emailRequired": "Adresa de e-mail este obligatorie",
+    "emailTooLong": "Adresa de e-mail este prea lungă",
+    "emailInvalid": "Introdu o adresă de e-mail validă",
+    "phoneTooLong": "Numărul de telefon este prea lung",
+    "phoneInvalid": "Introdu un număr de telefon valid, de ex. +1 555-0100",
+    "maxLength": "Maximum {max} caractere",
+    "nameRequired": "Numele este obligatoriu",
+    "stateCode": "Folosește codul de stat din 2 litere",
+    "timezoneRequired": "Fusul orar este obligatoriu",
+    "timezoneInvalid": "Alege un fus orar IANA valid, de ex. America/Chicago",
+    "passwordRequired": "Parola este obligatorie",
+    "passwordMin": "Folosește cel puțin {min} caractere",
+    "passwordMax": "Folosește cel mult {max} caractere",
+    "passwordSpaces": "Parola nu poate începe sau se termina cu un spațiu",
+    "passwordMix": "Combină litere cu cifre sau simboluri",
+    "confirmPassword": "Confirmă parola",
+    "confirmNewPassword": "Confirmă parola nouă",
+    "currentPasswordRequired": "Introdu parola actuală",
+    "passwordMismatch": "Parolele nu coincid",
+    "passwordSameAsCurrent": "Alege o parolă diferită de cea actuală",
+    "roleRequired": "Alege un rol",
+    "companyNameRequired": "Numele companiei este obligatoriu",
+    "usdot": "Numărul USDOT are 1–8 cifre",
+    "mc": "Numărul MC are cel mult 8 cifre, opțional cu prefixul MC-",
+    "cycleRequired": "Alege un ciclu",
+    "time24": "Folosește formatul HH:MM (24 de ore)",
+    "numberRequired": "Introdu un număr",
+    "wholeNumber": "Trebuie să fie un număr întreg",
+    "min": "Minimum {min}",
+    "max": "Maximum {max}",
+    "speedMin": "Viteza de planificare trebuie să fie de cel puțin {min} mph",
+    "speedMax": "Viteza de planificare trebuie să fie de cel mult {max} mph",
+    "oneDecimal": "Folosește cel mult o zecimală"
+  }
+}

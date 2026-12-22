@@ -13,7 +13,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { APP_ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS, type AppRole } from "@/lib/auth/roles";
+import { useT } from "@/i18n/client";
+import { statusLabel } from "@/i18n/status";
+import { APP_ROLES, type AppRole } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
 import { changeUserRole } from "@/server/actions/users";
 
@@ -38,6 +40,8 @@ export function ChangeRoleDialog({
 function ChangeRoleForm({ user, onDone }: { user: Target; onDone: () => void }) {
   const [role, setRole] = useState<AppRole>(user.role);
   const [pending, startTransition] = useTransition();
+  const t = useT("settings");
+  const common = useT("common");
 
   function save() {
     startTransition(async () => {
@@ -46,7 +50,7 @@ function ChangeRoleForm({ user, onDone }: { user: Target; onDone: () => void }) 
         toast.error(result.error.message);
         return;
       }
-      toast.success(`${user.fullName} is now ${ROLE_LABELS[role]}`);
+      toast.success(t("roleDialog.changed", { name: user.fullName, role: statusLabel(common, "role", role) }));
       onDone();
     });
   }
@@ -54,12 +58,10 @@ function ChangeRoleForm({ user, onDone }: { user: Target; onDone: () => void }) 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Change role</DialogTitle>
-        <DialogDescription>
-          Choose what {user.fullName} can do. The change applies on their next request.
-        </DialogDescription>
+        <DialogTitle>{t("users.changeRole")}</DialogTitle>
+        <DialogDescription>{t("roleDialog.description", { name: user.fullName })}</DialogDescription>
       </DialogHeader>
-      <div role="radiogroup" aria-label="Role" className="grid gap-2">
+      <div role="radiogroup" aria-label={t("users.columns.role")} className="grid gap-2">
         {APP_ROLES.map((r) => {
           const selected = r === role;
           return (
@@ -85,10 +87,12 @@ function ChangeRoleForm({ user, onDone }: { user: Target; onDone: () => void }) 
               </span>
               <span>
                 <span className="block text-sm font-medium text-foreground">
-                  {ROLE_LABELS[r]}
-                  {r === user.role ? <span className="ml-2 text-xs font-normal text-muted-foreground">current</span> : null}
+                  {statusLabel(common, "role", r)}
+                  {r === user.role ? (
+                    <span className="ml-2 text-xs font-normal text-muted-foreground">{t("roleDialog.current")}</span>
+                  ) : null}
                 </span>
-                <span className="block text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[r]}</span>
+                <span className="block text-xs text-muted-foreground">{common(`roles.${r}.description`)}</span>
               </span>
             </button>
           );
@@ -96,11 +100,11 @@ function ChangeRoleForm({ user, onDone }: { user: Target; onDone: () => void }) 
       </div>
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onDone} disabled={pending}>
-          Cancel
+          {common("actions.cancel")}
         </Button>
         <Button type="button" onClick={save} disabled={pending || role === user.role}>
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-          Save role
+          {t("roleDialog.save")}
         </Button>
       </DialogFooter>
     </>

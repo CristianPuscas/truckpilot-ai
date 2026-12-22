@@ -1,0 +1,139 @@
+{
+  "meta": { "title": "Panou principal" },
+  "title": "Panou principal",
+  "subtitle": "Situația flotei, a curselor și a conformității în timp real",
+  "timezoneNote": "Ore afișate în <b>{tz}</b> (terminalul de bază)",
+  "error": {
+    "title": "Panoul principal nu s-a putut încărca",
+    "description": "A apărut o eroare la încărcarea datelor flotei. Încearcă din nou; dacă problema persistă, trimite codul de suport administratorului."
+  },
+  "sections": {
+    "stats": "statisticile flotei",
+    "fleetActivity": "activitatea flotei",
+    "driverStatus": "starea șoferilor",
+    "drivers": "șoferii",
+    "hosAlerts": "alertele HOS",
+    "recentActivity": "activitatea recentă",
+    "notifications": "notificările"
+  },
+  "scope": {
+    "label": "Ce șoferi se afișează",
+    "mine": "Șoferii mei",
+    "all": "Toți șoferii"
+  },
+  "stats": {
+    "emptyMine": "Nu ai încă șoferi alocați, așa că toate cifrele de mai jos sunt zero.",
+    "emptyAll": "Nu au fost înregistrați încă șoferi sau curse. Cifrele sunt numărători reale și se vor completa pe măsură ce se adaugă date.",
+    "totalDrivers": "Total șoferi",
+    "inactiveHint": "{count, plural, one {# în concediu sau inactiv} few {# în concediu sau inactivi} other {# de șoferi în concediu sau inactivi}}",
+    "excludesTerminated": "Fără contractele încetate",
+    "activeDrivers": "Șoferi activi",
+    "activeHint": "Cu angajare activă",
+    "available": "Disponibili",
+    "availableHint": "Activi, nu conduc, fără cursă",
+    "onDuty": "În serviciu",
+    "onDutySplit": "{driving} conduc · {notDriving} nu conduc",
+    "onDutyHint": "Conduc sau sunt în serviciu",
+    "sleeper": "Cușetă (SB)",
+    "sleeperHint": "Ultima stare: cușetă",
+    "onBreak": "În pauză",
+    "onBreakHint": "Liberi în mijlocul turei, < 10 h",
+    "hosWarnings": "Avertizări HOS",
+    "hosWarningsHint": "Avertizare, fără ore rămase sau încălcare",
+    "noHosData": "Încă fără date HOS",
+    "hosWarningsInfo": "Șoferi activi al căror instantaneu HOS curent (cel mult 30 min vechime) indică avertizare, lipsă de ore sau încălcare. Este un instrument operațional, nu o determinare legală a conformității.",
+    "noHosDataInfo": "Niciun șofer nu are evenimente de stare în ultimele 9 zile, deci nu există încă un instantaneu HOS. Nu se estimează nimic.",
+    "activeLoads": "Curse active",
+    "activeLoadsHint": "De la alocată până la în tranzit",
+    "pendingDeliveries": "Livrări în curs",
+    "overdueHint": "{count, plural, one {# cu termenul depășit} few {# cu termenul depășit} other {# de curse cu termenul depășit}}",
+    "pendingHint": "Încărcate sau în tranzit",
+    "completedLoads": "Curse finalizate",
+    "completedHint": "Livrate în ultimele 30 de zile"
+  },
+  "fleetActivity": {
+    "title": "Activitatea flotei",
+    "description": "Curse încărcate și livrate și orele de condus ale flotei, pe zile",
+    "descriptionMine": "Curse încărcate și livrate și orele de condus ale flotei, pe zile — șoferii mei",
+    "emptyTitle": "Nicio activitate în ultimele 14 zile",
+    "emptyNoDrivers": "Adaugă șoferi și curse; evenimentele de stare și schimbările de stare ale curselor vor apărea aici în grafic.",
+    "emptyNoEvents": "În acest interval nu s-au înregistrat evenimente de stare, încărcări sau livrări.",
+    "delivered": "Livrate",
+    "pickedUp": "Încărcate",
+    "drivingHours": "Ore de condus",
+    "range": "Interval",
+    "days": "{count, plural, one {# zi} few {# zile} other {# de zile}}",
+    "view": "Vizualizare",
+    "chartView": "Grafic",
+    "tableView": "Tabel",
+    "loadsPerDay": "Curse pe zi",
+    "fleetDrivingHours": "Orele de condus ale flotei",
+    "table": {
+      "day": "Ziua",
+      "created": "Create",
+      "drivingH": "Condus (h)",
+      "onDutyH": "În serviciu (h)"
+    }
+  },
+  "driverStatus": {
+    "title": "Starea șoferilor",
+    "description": "Ultima stare de serviciu a șoferilor activi",
+    "emptyTitle": "Niciun șofer activ",
+    "emptyDescription": "Starea șoferilor apare după ce există șoferi activi.",
+    "noEvents": "Nu există încă evenimente de stare, așa că toți șoferii apar cu „Fără date”.",
+    "active": "activi",
+    "availability": "Disponibilitate",
+    "activeCount": "{count, plural, one {# activ} few {# activi} other {# de activi}}"
+  },
+  "driversNow": {
+    "title": "Șoferii în acest moment",
+    "description": "Întâi cei care lucrează; sus, cei aflați de cel mai mult timp în starea actuală",
+    "emptyDescription": "Aici sunt listați șoferii activi și starea lor de serviciu actuală.",
+    "driver": "Șofer",
+    "status": "Stare",
+    "since": "De la",
+    "load": "Cursă",
+    "driveLeft": "Condus rămas",
+    "driveLeftTitle": "Timp de condus rămas, din instantaneul HOS curent",
+    "noSnapshot": "Niciun instantaneu HOS curent"
+  },
+  "hosAlerts": {
+    "title": "Alerte HOS",
+    "description": "Șoferi aproape de o limită a orelor de serviciu sau peste ea",
+    "noDataTitle": "Încă fără date HOS",
+    "noDataDescription": "Timpul rămas de condus, de tură și de ciclu este calculat de motorul HOS din evenimentele de stare. Niciun șofer nu are evenimente în ultimele 9 zile, așa că nu se afișează și nu se estimează valori HOS.",
+    "emptyTitle": "Nicio alertă HOS",
+    "emptyDescription": "Toți șoferii activi se încadrează în pragurile de avertizare configurate.",
+    "limit": "limită: {factor}",
+    "clocks": "D {drive} · S {shift}",
+    "footnote": "Instantanee ale motorului HOS, reîmprospătate când au peste 15 min; actualizat la {time}. Ore afișate în <b>{tz}</b> (terminalul de bază). D = condus, S = tură rămasă (h:mm).",
+    "queueTitle": "Coada de conformitate",
+    "openViolations": "Încălcări deschise",
+    "pendingCorrections": "Corecturi de jurnal în așteptare",
+    "expiringItems": "Elemente care expiră sau au expirat"
+  },
+  "notifications": {
+    "title": "Notificări importante",
+    "description": "Avertizările și alertele critice necitite",
+    "emptyTitle": "Nicio alertă necitită",
+    "emptyDescription": "Aici vor apărea avertizările și notificările critice adresate ție.",
+    "markRead": "Marchează ca citită",
+    "markReadLabel": "Marchează „{title}” ca citită"
+  },
+  "recentActivity": {
+    "title": "Activitate recentă",
+    "description": "Curse, stări de serviciu, documente, încălcări și corecturi",
+    "emptyTitle": "Nicio activitate înregistrată încă",
+    "emptyDescription": "Schimbările de stare ale curselor, evenimentele de stare, documentele, încălcările și corecturile vor fi listate aici pe măsură ce au loc."
+  },
+  "activity": {
+    "loadCreated": "Cursa {load} a fost creată",
+    "loadStatus": "Cursa {load}: {from} → {to}",
+    "dutyStatus": "{driver}: {status}",
+    "documentUploaded": "Document încărcat: {title}",
+    "violationCreated": "Încălcare: {rule} — {driver}",
+    "correctionRequested": "Corectură de jurnal solicitată — {driver}",
+    "correctionApproved": "Corectură de jurnal aprobată — {driver}",
+    "correctionRejected": "Corectură de jurnal respinsă — {driver}"
+  }
+}

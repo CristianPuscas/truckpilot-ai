@@ -1,0 +1,158 @@
+{
+  "shell": {
+    "tagline": "Fleet operations",
+    "company": "Company",
+    "internalSystem": "Internal system"
+  },
+  "demo": {
+    "title": "Demo data",
+    "pill": "Demo data",
+    "banner": "{company} — every driver, load and record shown is fictitious seed data, not real operations."
+  },
+  "a11y": {
+    "toggleSidebar": "Toggle sidebar",
+    "sidebar": "Sidebar",
+    "sidebarDescription": "Main navigation"
+  },
+  "actions": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "clear": "Clear",
+    "copy": "Copy",
+    "copied": "Copied",
+    "done": "Done",
+    "tryAgain": "Try again"
+  },
+  "userMenu": {
+    "label": "Account menu for {name}",
+    "profile": "Profile",
+    "language": "Language",
+    "signOut": "Sign out",
+    "signingOut": "Signing out…"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "labelUnread": "Notifications, {count} unread",
+    "unread": "{count} unread",
+    "allCaughtUp": "You're all caught up",
+    "markAllRead": "Mark all read",
+    "emptyTitle": "No notifications",
+    "emptyDescription": "Alerts about HOS, documents, corrections and loads appear here."
+  },
+  "table": {
+    "search": "Search",
+    "searchPlaceholder": "Search…",
+    "clearFilters": "Clear filters",
+    "noResultsTitle": "No results match your filters",
+    "noResultsDescription": "Try a different search term or clear the filters.",
+    "emptyTitle": "Nothing here yet",
+    "actions": "Actions",
+    "rowActions": "Row actions",
+    "noRows": "No rows",
+    "range": "{from}–{to} of {total}",
+    "rowsPerPage": "Rows per page",
+    "page": "Page {page} of {pages}",
+    "firstPage": "First page",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "lastPage": "Last page",
+    "selected": "{count} selected",
+    "noOptions": "No options."
+  },
+  "errorState": {
+    "title": "Something went wrong",
+    "description": "We couldn't load this data. Try again, and if it keeps happening contact your administrator.",
+    "supportCode": "Support code: {digest}",
+    "sectionTitle": "Couldn't load: {section}",
+    "sectionDescription": "The rest of the page is unaffected. Try again in a moment."
+  },
+  "roles": {
+    "admin": { "description": "Full access, including users and company settings." },
+    "dispatcher": { "description": "Fleet, assignments and loads. Read access to drivers and HOS." },
+    "safety": { "description": "Drivers, duty-status logs, corrections, documents and violations." }
+  },
+  "status": {
+    "duty": {
+      "off_duty": "Off duty",
+      "sleeper_berth": "Sleeper berth",
+      "driving": "Driving",
+      "on_duty_not_driving": "On duty"
+    },
+    "activity": {
+      "driving": "Driving",
+      "on_duty": "On duty",
+      "sleeper": "Sleeper",
+      "on_break": "On break",
+      "off_duty": "Off duty",
+      "no_data": "No data"
+    },
+    "availability": {
+      "available": "Available",
+      "on_load": "On load",
+      "unavailable": "Unavailable",
+      "inactive": "Inactive"
+    },
+    "load": {
+      "available": "Available",
+      "assigned": "Assigned",
+      "dispatched": "Dispatched",
+      "picked_up": "Picked up",
+      "in_transit": "In transit",
+      "delivered": "Delivered",
+      "cancelled": "Cancelled"
+    },
+    "employment": {
+      "active": "Active",
+      "on_leave": "On leave",
+      "inactive": "Inactive",
+      "terminated": "Terminated"
+    },
+    "equipment": {
+      "active": "Active",
+      "in_shop": "In shop",
+      "out_of_service": "Out of service",
+      "retired": "Retired"
+    },
+    "hosAlert": {
+      "ok": "OK",
+      "warning": "Warning",
+      "out_of_hours": "Out of hours",
+      "violation": "Violation"
+    },
+    "severity": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "critical": "Critical"
+    },
+    "notificationSeverity": {
+      "info": "Info",
+      "warning": "Warning",
+      "critical": "Critical"
+    },
+    "violationStatus": {
+      "open": "Open",
+      "under_review": "Under review",
+      "confirmed": "Confirmed",
+      "dismissed": "Dismissed",
+      "resolved": "Resolved"
+    },
+    "approval": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "cancelled": "Cancelled"
+    },
+    "expiry": {
+      "valid": "Valid",
+      "expiring": "Expiring",
+      "expired": "Expired"
+    },
+    "role": {
+      "admin": "Admin",
+      "dispatcher": "Dispatcher",
+      "safety": "Safety"
+    }
+  }
+}

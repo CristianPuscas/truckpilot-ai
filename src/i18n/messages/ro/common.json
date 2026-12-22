@@ -1,0 +1,158 @@
+{
+  "shell": {
+    "tagline": "Operațiuni de flotă",
+    "company": "Companie",
+    "internalSystem": "Sistem intern"
+  },
+  "demo": {
+    "title": "Date demo",
+    "pill": "Date demo",
+    "banner": "{company} — toți șoferii, cursele și înregistrările afișate sunt date demonstrative fictive, nu operațiuni reale."
+  },
+  "a11y": {
+    "toggleSidebar": "Afișează/ascunde bara laterală",
+    "sidebar": "Bara laterală",
+    "sidebarDescription": "Navigare principală"
+  },
+  "actions": {
+    "close": "Închide",
+    "cancel": "Anulează",
+    "confirm": "Confirmă",
+    "clear": "Golește",
+    "copy": "Copiază",
+    "copied": "Copiat",
+    "done": "Gata",
+    "tryAgain": "Încearcă din nou"
+  },
+  "userMenu": {
+    "label": "Meniul contului pentru {name}",
+    "profile": "Profil",
+    "language": "Limbă",
+    "signOut": "Deconectare",
+    "signingOut": "Se deconectează…"
+  },
+  "notifications": {
+    "title": "Notificări",
+    "labelUnread": "Notificări, {count} necitite",
+    "unread": "{count, plural, one {# necitită} few {# necitite} other {# de necitite}}",
+    "allCaughtUp": "Nu ai notificări noi",
+    "markAllRead": "Marchează toate ca citite",
+    "emptyTitle": "Nicio notificare",
+    "emptyDescription": "Aici apar alertele despre HOS, documente, corecturi și curse."
+  },
+  "table": {
+    "search": "Caută",
+    "searchPlaceholder": "Caută…",
+    "clearFilters": "Șterge filtrele",
+    "noResultsTitle": "Niciun rezultat pentru filtrele alese",
+    "noResultsDescription": "Încearcă alt termen de căutare sau șterge filtrele.",
+    "emptyTitle": "Nimic aici deocamdată",
+    "actions": "Acțiuni",
+    "rowActions": "Acțiuni pentru rând",
+    "noRows": "Niciun rând",
+    "range": "{from}–{to} din {total}",
+    "rowsPerPage": "Rânduri pe pagină",
+    "page": "Pagina {page} din {pages}",
+    "firstPage": "Prima pagină",
+    "previousPage": "Pagina anterioară",
+    "nextPage": "Pagina următoare",
+    "lastPage": "Ultima pagină",
+    "selected": "{count, plural, one {# selectat} few {# selectate} other {# de selectate}}",
+    "noOptions": "Nicio opțiune."
+  },
+  "errorState": {
+    "title": "A apărut o eroare",
+    "description": "Nu am putut încărca aceste date. Încearcă din nou, iar dacă problema persistă, contactează administratorul.",
+    "supportCode": "Cod de suport: {digest}",
+    "sectionTitle": "Nu s-a putut încărca: {section}",
+    "sectionDescription": "Restul paginii funcționează normal. Încearcă din nou peste câteva momente."
+  },
+  "roles": {
+    "admin": { "description": "Acces complet, inclusiv utilizatori și setările companiei." },
+    "dispatcher": { "description": "Flotă, alocări și curse. Acces de citire la șoferi și HOS." },
+    "safety": { "description": "Șoferi, jurnale de stare, corecturi, documente și încălcări." }
+  },
+  "status": {
+    "duty": {
+      "off_duty": "Liber (OFF)",
+      "sleeper_berth": "Cușetă (SB)",
+      "driving": "Condus (D)",
+      "on_duty_not_driving": "În serviciu (ON)"
+    },
+    "activity": {
+      "driving": "Condus (D)",
+      "on_duty": "În serviciu (ON)",
+      "sleeper": "Cușetă (SB)",
+      "on_break": "În pauză",
+      "off_duty": "Liber (OFF)",
+      "no_data": "Fără date"
+    },
+    "availability": {
+      "available": "Disponibil",
+      "on_load": "În cursă",
+      "unavailable": "Indisponibil",
+      "inactive": "Inactiv"
+    },
+    "load": {
+      "available": "Disponibilă",
+      "assigned": "Alocată",
+      "dispatched": "Expediată",
+      "picked_up": "Încărcată",
+      "in_transit": "În tranzit",
+      "delivered": "Livrată",
+      "cancelled": "Anulată"
+    },
+    "employment": {
+      "active": "Activ",
+      "on_leave": "În concediu",
+      "inactive": "Inactiv",
+      "terminated": "Încetat"
+    },
+    "equipment": {
+      "active": "Activ",
+      "in_shop": "În service",
+      "out_of_service": "Scos din uz",
+      "retired": "Retras"
+    },
+    "hosAlert": {
+      "ok": "OK",
+      "warning": "Avertizare",
+      "out_of_hours": "Fără ore rămase",
+      "violation": "Încălcare"
+    },
+    "severity": {
+      "low": "Scăzută",
+      "medium": "Medie",
+      "high": "Ridicată",
+      "critical": "Critică"
+    },
+    "notificationSeverity": {
+      "info": "Info",
+      "warning": "Avertizare",
+      "critical": "Critic"
+    },
+    "violationStatus": {
+      "open": "Deschisă",
+      "under_review": "În analiză",
+      "confirmed": "Confirmată",
+      "dismissed": "Respinsă",
+      "resolved": "Rezolvată"
+    },
+    "approval": {
+      "pending": "În așteptare",
+      "approved": "Aprobată",
+      "rejected": "Respinsă",
+      "cancelled": "Anulată"
+    },
+    "expiry": {
+      "valid": "Valabil",
+      "expiring": "Expiră curând",
+      "expired": "Expirat"
+    },
+    "role": {
+      "admin": "Administrator",
+      "dispatcher": "Dispecer",
+      "safety": "Siguranță"
+    }
+  }
+}

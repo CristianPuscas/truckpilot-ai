@@ -1,0 +1,158 @@
+{
+  "shell": {
+    "tagline": "Управление автопарком",
+    "company": "Компания",
+    "internalSystem": "Внутренняя система"
+  },
+  "demo": {
+    "title": "Демо-данные",
+    "pill": "Демо",
+    "banner": "{company} — все водители, рейсы и записи здесь — вымышленные демонстрационные данные, а не реальные операции."
+  },
+  "a11y": {
+    "toggleSidebar": "Показать/скрыть боковую панель",
+    "sidebar": "Боковая панель",
+    "sidebarDescription": "Основная навигация"
+  },
+  "actions": {
+    "close": "Закрыть",
+    "cancel": "Отмена",
+    "confirm": "Подтвердить",
+    "clear": "Очистить",
+    "copy": "Копировать",
+    "copied": "Скопировано",
+    "done": "Готово",
+    "tryAgain": "Повторить"
+  },
+  "userMenu": {
+    "label": "Меню учётной записи: {name}",
+    "profile": "Профиль",
+    "language": "Язык",
+    "signOut": "Выйти",
+    "signingOut": "Выход…"
+  },
+  "notifications": {
+    "title": "Уведомления",
+    "labelUnread": "Уведомления, непрочитанных: {count}",
+    "unread": "{count, plural, one {# непрочитанное} few {# непрочитанных} many {# непрочитанных} other {# непрочитанного}}",
+    "allCaughtUp": "Новых уведомлений нет",
+    "markAllRead": "Прочитать все",
+    "emptyTitle": "Нет уведомлений",
+    "emptyDescription": "Здесь появляются оповещения о HOS, документах, исправлениях и рейсах."
+  },
+  "table": {
+    "search": "Поиск",
+    "searchPlaceholder": "Поиск…",
+    "clearFilters": "Сбросить фильтры",
+    "noResultsTitle": "Нет результатов по выбранным фильтрам",
+    "noResultsDescription": "Попробуйте другой запрос или сбросьте фильтры.",
+    "emptyTitle": "Здесь пока ничего нет",
+    "actions": "Действия",
+    "rowActions": "Действия со строкой",
+    "noRows": "Нет строк",
+    "range": "{from}–{to} из {total}",
+    "rowsPerPage": "Строк на странице",
+    "page": "Страница {page} из {pages}",
+    "firstPage": "Первая страница",
+    "previousPage": "Предыдущая страница",
+    "nextPage": "Следующая страница",
+    "lastPage": "Последняя страница",
+    "selected": "Выбрано: {count}",
+    "noOptions": "Нет вариантов."
+  },
+  "errorState": {
+    "title": "Что-то пошло не так",
+    "description": "Не удалось загрузить данные. Повторите попытку; если ошибка повторяется, обратитесь к администратору.",
+    "supportCode": "Код для поддержки: {digest}",
+    "sectionTitle": "Не удалось загрузить: {section}",
+    "sectionDescription": "Остальная часть страницы работает. Повторите попытку чуть позже."
+  },
+  "roles": {
+    "admin": { "description": "Полный доступ, включая пользователей и настройки компании." },
+    "dispatcher": { "description": "Автопарк, назначения и рейсы. Просмотр водителей и HOS." },
+    "safety": { "description": "Водители, журналы статусов, исправления, документы и нарушения." }
+  },
+  "status": {
+    "duty": {
+      "off_duty": "Не на смене (OFF)",
+      "sleeper_berth": "Спальное место (SB)",
+      "driving": "Вождение (D)",
+      "on_duty_not_driving": "На смене (ON)"
+    },
+    "activity": {
+      "driving": "Вождение (D)",
+      "on_duty": "На смене (ON)",
+      "sleeper": "Спальное место (SB)",
+      "on_break": "Перерыв",
+      "off_duty": "Не на смене (OFF)",
+      "no_data": "Нет данных"
+    },
+    "availability": {
+      "available": "Свободен",
+      "on_load": "В рейсе",
+      "unavailable": "Недоступен",
+      "inactive": "Неактивен"
+    },
+    "load": {
+      "available": "Свободен",
+      "assigned": "Назначен",
+      "dispatched": "Отправлен",
+      "picked_up": "Загружен",
+      "in_transit": "В пути",
+      "delivered": "Доставлен",
+      "cancelled": "Отменён"
+    },
+    "employment": {
+      "active": "Работает",
+      "on_leave": "В отпуске",
+      "inactive": "Неактивен",
+      "terminated": "Уволен"
+    },
+    "equipment": {
+      "active": "В работе",
+      "in_shop": "В ремонте",
+      "out_of_service": "Выведен из эксплуатации",
+      "retired": "Списан"
+    },
+    "hosAlert": {
+      "ok": "OK",
+      "warning": "Предупреждение",
+      "out_of_hours": "Часы исчерпаны",
+      "violation": "Нарушение"
+    },
+    "severity": {
+      "low": "Низкая",
+      "medium": "Средняя",
+      "high": "Высокая",
+      "critical": "Критическая"
+    },
+    "notificationSeverity": {
+      "info": "Инфо",
+      "warning": "Предупреждение",
+      "critical": "Критично"
+    },
+    "violationStatus": {
+      "open": "Открыто",
+      "under_review": "На проверке",
+      "confirmed": "Подтверждено",
+      "dismissed": "Отклонено",
+      "resolved": "Устранено"
+    },
+    "approval": {
+      "pending": "Ожидает",
+      "approved": "Одобрено",
+      "rejected": "Отклонено",
+      "cancelled": "Отменено"
+    },
+    "expiry": {
+      "valid": "Действует",
+      "expiring": "Истекает",
+      "expired": "Истёк"
+    },
+    "role": {
+      "admin": "Администратор",
+      "dispatcher": "Диспетчер",
+      "safety": "Безопасность"
+    }
+  }
+}

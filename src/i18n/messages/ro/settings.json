@@ -1,0 +1,245 @@
+{
+  "title": "Setări",
+  "description": "Profilul tău, conturile echipei și configurarea la nivel de companie.",
+  "error": "Setările nu au putut fi încărcate",
+  "nav": {
+    "label": "Secțiuni de setări",
+    "profile": "Profil",
+    "profileDescription": "Nume, telefon, limbă și parolă",
+    "users": "Utilizatori",
+    "usersDescription": "Conturile echipei și rolurile",
+    "company": "Companie",
+    "companyDescription": "Reguli HOS și praguri"
+  },
+  "actions": {
+    "discard": "Renunță",
+    "saveChanges": "Salvează modificările"
+  },
+  "units": {
+    "min": "min",
+    "days": "zile",
+    "mph": "mph"
+  },
+  "profile": {
+    "meta": "Profil · Setări",
+    "title": "Profilul tău",
+    "description": "Cum te văd colegii în TruckPilot AI.",
+    "role": "Rol",
+    "email": "E-mail",
+    "emailHelp": "Adresa de e-mail pentru autentificare. Cere unui administrator să o schimbe.",
+    "fullName": "Nume complet",
+    "phone": "Telefon",
+    "phoneHelp": "Opțional. Vizibil colegilor pentru contact operațional.",
+    "updated": "Profil actualizat"
+  },
+  "language": {
+    "title": "Limbă",
+    "description": "Limba în care îți apare TruckPilot AI. Termenii FMCSA își păstrează abrevierile în engleză (HOS, ELD, CDL, BOL, POD).",
+    "help": "Se salvează în profil și se aplică pe orice dispozitiv pe care te autentifici.",
+    "saved": "Limba a fost schimbată în {language}"
+  },
+  "password": {
+    "title": "Parolă",
+    "description": "Folosește cel puțin 12 caractere. După schimbare rămâi autentificat pe acest dispozitiv.",
+    "current": "Parola actuală",
+    "new": "Parola nouă",
+    "confirm": "Confirmă parola nouă",
+    "submit": "Actualizează parola",
+    "changed": "Parola a fost schimbată."
+  },
+  "timezone": {
+    "placeholder": "Alege un fus orar",
+    "search": "Caută fusuri orare…",
+    "empty": "Niciun fus orar găsit.",
+    "common": "Fusuri orare uzuale în SUA",
+    "zones": {
+      "eastern": "Eastern (Est)",
+      "central": "Central",
+      "mountain": "Mountain (Munte)",
+      "arizona": "Arizona (fără ora de vară)",
+      "pacific": "Pacific",
+      "alaska": "Alaska",
+      "hawaii": "Hawaii"
+    }
+  },
+  "company": {
+    "meta": "Companie · Setări",
+    "missingTitle": "Setările companiei lipsesc",
+    "missingDescription": "Rândul company_settings nu a fost găsit. Aplică migrările bazei de date, apoi reîncarcă pagina.",
+    "saved": "Setările companiei au fost salvate",
+    "unsaved": "Ai modificări nesalvate",
+    "save": "Salvează setările",
+    "requiresVerification": "Necesită verificare",
+    "verificationHelp": "Confirmă cu responsabilul de siguranță/conformitate că activitatea voastră se califică înainte de activare.",
+    "identity": {
+      "title": "Companie",
+      "description": "Identitatea juridică folosită în rapoarte și exporturi. USDOT și MC sunt opționale până la lansare.",
+      "name": "Numele companiei",
+      "usdot": "Număr USDOT",
+      "usdotPlaceholder": "de ex. 1234567",
+      "mc": "Număr MC",
+      "mcPlaceholder": "de ex. MC-123456"
+    },
+    "terminal": {
+      "title": "Terminalul de bază",
+      "description": "Zilele HOS și toate orele de conformitate se evaluează în fusul orar al terminalului de bază.",
+      "timezone": "Fusul orar al terminalului de bază",
+      "timezoneHelp": "Fus orar IANA, de ex. America/Chicago. Ora de vară se gestionează automat.",
+      "address": "Adresa terminalului de bază"
+    },
+    "hos": {
+      "title": "Orele de serviciu (HOS)",
+      "description": "Reguli pentru transportul de marfă (49 CFR 395). Alege ciclul după care operează transportatorul.",
+      "cycle": "Ciclu",
+      "cycles": {
+        "us_60_7": {
+          "label": "60 de ore / 7 zile",
+          "description": "Transportatori care nu operează în fiecare zi a săptămânii."
+        },
+        "us_70_8": {
+          "label": "70 de ore / 8 zile",
+          "description": "Transportatori care operează vehicule în fiecare zi a săptămânii."
+        }
+      },
+      "dayStart": "Perioada de 24 de ore începe la",
+      "dayStartHelp": "Ora terminalului de bază. De obicei miezul nopții.",
+      "restart34": "Resetare de 34 de ore",
+      "restart34Help": "O perioadă liberă de cel puțin 34 de ore consecutive resetează ciclul de 60/70 de ore.",
+      "splitSleeper": "Cușetă divizată (split sleeper)",
+      "splitSleeperHelp": "Permite combinațiile de cușetă 7/3 și 8/2 care opresc fereastra de 14 ore.",
+      "adverse": "Condiții de drum nefavorabile",
+      "adverseHelp": "Până la 2 ore de condus în plus când condițiile nu puteau fi cunoscute înainte de plecare.",
+      "shortHaul": "Excepția short-haul (150 mile aeriene)",
+      "bigDay": "Excepția de 16 ore pentru transportul de marfă",
+      "reservedHelp": "Rezervat. Motorul HOS raportează această excepție ca neaplicată."
+    },
+    "thresholds": {
+      "title": "Praguri de avertizare HOS",
+      "description": "Avertizează dispeceratul și echipa de siguranță cu atâtea minute înainte de atingerea unei limite.",
+      "drive": "Condus 11 ore",
+      "shift": "Fereastra de 14 ore",
+      "break": "Pauza de 30 de minute",
+      "cycle": "Ciclul de 60/70 de ore"
+    },
+    "alerts": {
+      "title": "Alerte de conformitate",
+      "description": "Când se semnalează documentele și autorizațiile care expiră.",
+      "documents": "Alertă de expirare a documentelor",
+      "cdl": "Alertă CDL / certificat medical",
+      "independentReview": "Verificare independentă a corecturilor",
+      "independentReviewHelp": "O corectură a stării de serviciu trebuie aprobată de altcineva decât solicitantul."
+    },
+    "planning": {
+      "title": "Planificare și AI",
+      "description": "Estimări și funcții ale asistentului.",
+      "speed": "Viteza medie de planificare",
+      "speedHelp": "Folosită doar pentru estimarea fezabilității curselor, niciodată pentru calcule HOS.",
+      "ai": "Asistent AI",
+      "aiHelp": "Permite echipei să folosească asistentul AI și analiza documentelor. Sugestiile AI nu se aplică niciodată automat."
+    }
+  },
+  "users": {
+    "meta": "Utilizatori · Setări",
+    "title": "Conturile echipei",
+    "description": "Administratori, dispeceri și personalul de siguranță care se pot autentifica. Dezactivarea unui utilizator îl deconectează peste tot și îi retrage imediat accesul la date. Ore afișate în {tz}.",
+    "searchPlaceholder": "Caută după nume, e-mail sau rol…",
+    "searchLabel": "Caută utilizatori",
+    "counts": "{active} activi · {total} în total",
+    "emptyTitle": "Niciun utilizator încă",
+    "emptyDescription": "Adaugă primul membru al echipei.",
+    "noMatchTitle": "Niciun utilizator nu corespunde căutării",
+    "noMatchDescription": "Încearcă alt nume sau altă adresă de e-mail.",
+    "clearSearch": "Șterge căutarea",
+    "columns": {
+      "user": "Utilizator",
+      "role": "Rol",
+      "status": "Stare",
+      "lastSignIn": "Ultima autentificare",
+      "added": "Adăugat"
+    },
+    "you": "Tu",
+    "active": "Activ",
+    "deactivatedStatus": "Dezactivat",
+    "never": "Niciodată",
+    "actionsFor": "Acțiuni pentru {name}",
+    "changeRole": "Schimbă rolul",
+    "deactivate": "Dezactivează",
+    "reactivate": "Reactivează",
+    "selfHint": "Nu îți poți schimba propriul rol și nu te poți dezactiva singur.",
+    "lastAdminHint": "Ultimul administrator activ nu poate fi retrogradat sau dezactivat.",
+    "reactivated": "{name} a fost reactivat",
+    "reactivatedHelp": "Se poate autentifica din nou.",
+    "deactivated": "{name} a fost dezactivat",
+    "deactivatedHelp": "Sesiunile au fost revocate, iar accesul la date a fost retras.",
+    "deactivateTitle": "Dezactivezi utilizatorul {name}?",
+    "deactivateDescription": "Va fi deconectat peste tot, nu se va mai putea autentifica și pierde imediat accesul la toate datele. Istoricul rămâne în jurnalul de audit. Îl poți reactiva mai târziu.",
+    "reactivateTitle": "Reactivezi utilizatorul {name}?",
+    "reactivateDescription": "Se va putea autentifica din nou cu parola existentă și își recapătă accesul conform rolului."
+  },
+  "roleDialog": {
+    "description": "Alege ce poate face {name}. Modificarea se aplică de la următoarea cerere.",
+    "current": "actual",
+    "changed": "{name} are acum rolul {role}",
+    "save": "Salvează rolul"
+  },
+  "addUser": {
+    "trigger": "Adaugă utilizator",
+    "title": "Adaugă un membru al echipei",
+    "description": "Șoferii sunt înregistrări, nu utilizatori. Adaugă doar administratori, dispeceri și personal de siguranță.",
+    "shareTitle": "Trimite linkul de invitație",
+    "shareDescription": "Linkul autentifică utilizatorul o singură dată, ca să-și seteze parola. Tratează-l ca pe o parolă.",
+    "modes": {
+      "email": {
+        "label": "Invitație prin e-mail",
+        "help": "Trimite un e-mail de invitație. Utilizatorul își setează singur parola din link."
+      },
+      "link": {
+        "label": "Link de invitație",
+        "help": "Nu se trimite niciun e-mail. Copiază un link de invitație de unică folosință și trimite-l pe un canal de încredere."
+      },
+      "password": {
+        "label": "Parolă temporară",
+        "help": "Pentru medii fără e-mail. Utilizatorul trebuie să aleagă o parolă nouă la prima autentificare."
+      }
+    },
+    "workEmail": "E-mail de serviciu",
+    "chooseRole": "Alege un rol",
+    "passwordHelp": "Cel puțin 12 caractere, cu litere și cifre sau simboluri.",
+    "smtpTitle": "Necesită trimitere de e-mailuri",
+    "smtpDescription": "Dacă SMTP nu este configurat în acest mediu, folosește un link de invitație sau o parolă temporară.",
+    "copyLink": "Copiază linkul de invitație",
+    "linkExpiry": "Linkul expiră după prima folosire sau după durata OTP configurată.",
+    "submitEmail": "Trimite invitația",
+    "submitLink": "Creează linkul de invitație",
+    "submitPassword": "Creează utilizatorul",
+    "added": "{name} a fost adăugat",
+    "addedHelp": "Transmite parola temporară în siguranță. La prima autentificare va alege una nouă.",
+    "linkCreated": "Invitație creată pentru {name}",
+    "sent": "Invitație trimisă la {email}",
+    "copiedToast": "Linkul de invitație a fost copiat",
+    "copyFailed": "Copierea a eșuat. Selectează linkul și copiază-l manual."
+  },
+  "errors": {
+    "correctFields": "Corectează câmpurile evidențiate.",
+    "emailInUse": "Există deja un utilizator cu această adresă de e-mail.",
+    "inviteEmailFailed": "E-mailul de invitație nu a putut fi trimis. Probabil trimiterea de e-mailuri nu este configurată: folosește „Link de invitație” sau „Parolă temporară”.",
+    "inviteFailed": "Invitația nu a putut fi creată. Încearcă din nou.",
+    "temporaryPasswordWeak": "Parola temporară este prea slabă.",
+    "createUserFailed": "Utilizatorul nu a putut fi creat. Încearcă din nou.",
+    "ownRole": "Nu îți poți schimba propriul rol. Roagă alt administrator.",
+    "userNotFound": "Utilizatorul nu a fost găsit.",
+    "verifyAdminsFailed": "Nu am putut verifica administratorii rămași. Încearcă din nou.",
+    "lastAdminRole": "Acesta este ultimul administrator activ. Promovează mai întâi alt administrator.",
+    "roleForbidden": "Nu ai permisiunea de a schimba rolul acestui utilizator.",
+    "ownDeactivate": "Nu îți poți dezactiva propriul cont.",
+    "lastAdminDeactivate": "Acesta este ultimul administrator activ și nu poate fi dezactivat.",
+    "reactivateForbidden": "Nu ai permisiunea de a reactiva acest utilizator.",
+    "deactivateForbidden": "Nu ai permisiunea de a dezactiva acest utilizator.",
+    "banFailed": "Utilizatorul a fost dezactivat și nu mai are acces la date, dar autentificarea lui nu a putut fi blocată. Încearcă din nou.",
+    "companyForbidden": "Nu ai permisiunea de a modifica setările companiei.",
+    "profileUpdateFailed": "Profilul nu a putut fi actualizat. Autentifică-te din nou.",
+    "currentPasswordIncorrect": "Parola actuală este incorectă.",
+    "samePassword": "Alege o parolă diferită de cea actuală.",
+    "weakPassword": "Această parolă este prea slabă."
+  }
+}

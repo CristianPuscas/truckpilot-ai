@@ -1,0 +1,245 @@
+{
+  "title": "Settings",
+  "description": "Your profile, staff accounts and company-wide configuration.",
+  "error": "Settings could not be loaded",
+  "nav": {
+    "label": "Settings sections",
+    "profile": "Profile",
+    "profileDescription": "Name, phone, language and password",
+    "users": "Users",
+    "usersDescription": "Staff accounts and roles",
+    "company": "Company",
+    "companyDescription": "HOS rules and thresholds"
+  },
+  "actions": {
+    "discard": "Discard",
+    "saveChanges": "Save changes"
+  },
+  "units": {
+    "min": "min",
+    "days": "days",
+    "mph": "mph"
+  },
+  "profile": {
+    "meta": "Profile · Settings",
+    "title": "Your profile",
+    "description": "How colleagues see you across TruckPilot AI.",
+    "role": "Role",
+    "email": "Email",
+    "emailHelp": "Your sign-in email. Ask an admin to change it.",
+    "fullName": "Full name",
+    "phone": "Phone",
+    "phoneHelp": "Optional. Shown to colleagues for operational contact.",
+    "updated": "Profile updated"
+  },
+  "language": {
+    "title": "Language",
+    "description": "The language TruckPilot AI uses for you. FMCSA terms keep their English abbreviations (HOS, ELD, CDL, BOL, POD).",
+    "help": "Saved to your profile and used on every device you sign in on.",
+    "saved": "Language changed to {language}"
+  },
+  "password": {
+    "title": "Password",
+    "description": "Use at least 12 characters. You'll stay signed in on this device after changing it.",
+    "current": "Current password",
+    "new": "New password",
+    "confirm": "Confirm new password",
+    "submit": "Update password",
+    "changed": "Password changed."
+  },
+  "timezone": {
+    "placeholder": "Select a timezone",
+    "search": "Search timezones…",
+    "empty": "No timezone found.",
+    "common": "Common US timezones",
+    "zones": {
+      "eastern": "Eastern",
+      "central": "Central",
+      "mountain": "Mountain",
+      "arizona": "Arizona (no DST)",
+      "pacific": "Pacific",
+      "alaska": "Alaska",
+      "hawaii": "Hawaii"
+    }
+  },
+  "company": {
+    "meta": "Company · Settings",
+    "missingTitle": "Company settings are missing",
+    "missingDescription": "The company_settings row was not found. Apply the database migrations, then reload this page.",
+    "saved": "Company settings saved",
+    "unsaved": "You have unsaved changes",
+    "save": "Save settings",
+    "requiresVerification": "Requires verification",
+    "verificationHelp": "Confirm with your Safety/compliance lead that your operation qualifies before enabling.",
+    "identity": {
+      "title": "Company",
+      "description": "Legal identity used on reports and exports. USDOT and MC are optional until you go live.",
+      "name": "Company name",
+      "usdot": "USDOT number",
+      "usdotPlaceholder": "e.g. 1234567",
+      "mc": "MC number",
+      "mcPlaceholder": "e.g. MC-123456"
+    },
+    "terminal": {
+      "title": "Home terminal",
+      "description": "HOS days and all compliance times are evaluated in the home terminal timezone.",
+      "timezone": "Home terminal timezone",
+      "timezoneHelp": "IANA timezone, e.g. America/Chicago. Daylight saving is handled automatically.",
+      "address": "Home terminal address"
+    },
+    "hos": {
+      "title": "Hours of Service",
+      "description": "Property-carrying rules (49 CFR 395). Choose the cycle your carrier operates under.",
+      "cycle": "Cycle",
+      "cycles": {
+        "us_60_7": {
+          "label": "60 hours / 7 days",
+          "description": "Carriers that do not operate every day of the week."
+        },
+        "us_70_8": {
+          "label": "70 hours / 8 days",
+          "description": "Carriers operating vehicles every day of the week."
+        }
+      },
+      "dayStart": "24-hour period starts at",
+      "dayStartHelp": "Home-terminal time. Usually midnight.",
+      "restart34": "34-hour restart",
+      "restart34Help": "A 34+ consecutive hour off-duty period resets the 60/70-hour cycle.",
+      "splitSleeper": "Split sleeper berth",
+      "splitSleeperHelp": "Allow 7/3 and 8/2 sleeper-berth pairings to pause the 14-hour window.",
+      "adverse": "Adverse driving conditions",
+      "adverseHelp": "Up to 2 extra driving hours when conditions could not be known before dispatch.",
+      "shortHaul": "Short-haul exception (150 air-miles)",
+      "bigDay": "16-hour property-carrying exception",
+      "reservedHelp": "Reserved. The HOS engine reports this exception as not applied."
+    },
+    "thresholds": {
+      "title": "HOS warning thresholds",
+      "description": "Warn dispatch and Safety this many minutes before a limit is reached.",
+      "drive": "11-hour driving",
+      "shift": "14-hour window",
+      "break": "30-minute break",
+      "cycle": "60/70-hour cycle"
+    },
+    "alerts": {
+      "title": "Compliance alerts",
+      "description": "When to flag expiring documents and credentials.",
+      "documents": "Document expiry alert",
+      "cdl": "CDL / medical card alert",
+      "independentReview": "Independent correction review",
+      "independentReviewHelp": "A duty-status correction must be approved by someone other than the requester."
+    },
+    "planning": {
+      "title": "Planning & AI",
+      "description": "Estimates and assistant features.",
+      "speed": "Planning average speed",
+      "speedHelp": "Used only for load-feasibility estimates, never for HOS calculations.",
+      "ai": "AI assistant",
+      "aiHelp": "Allow staff to use the AI assistant and document analysis. AI suggestions are never applied automatically."
+    }
+  },
+  "users": {
+    "meta": "Users · Settings",
+    "title": "Staff accounts",
+    "description": "Admins, dispatchers and Safety staff who can sign in. Deactivating a user signs them out everywhere and removes all data access immediately. Times in {tz}.",
+    "searchPlaceholder": "Search name, email or role…",
+    "searchLabel": "Search users",
+    "counts": "{active} active · {total} total",
+    "emptyTitle": "No users yet",
+    "emptyDescription": "Add your first staff member.",
+    "noMatchTitle": "No users match your search",
+    "noMatchDescription": "Try a different name or email.",
+    "clearSearch": "Clear search",
+    "columns": {
+      "user": "User",
+      "role": "Role",
+      "status": "Status",
+      "lastSignIn": "Last sign-in",
+      "added": "Added"
+    },
+    "you": "You",
+    "active": "Active",
+    "deactivatedStatus": "Deactivated",
+    "never": "Never",
+    "actionsFor": "Actions for {name}",
+    "changeRole": "Change role",
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "selfHint": "You can't change your own role or deactivate yourself.",
+    "lastAdminHint": "The last active admin can't be demoted or deactivated.",
+    "reactivated": "{name} was reactivated",
+    "reactivatedHelp": "They can sign in again.",
+    "deactivated": "{name} was deactivated",
+    "deactivatedHelp": "Their sessions were revoked and data access removed.",
+    "deactivateTitle": "Deactivate {name}?",
+    "deactivateDescription": "They are signed out everywhere, can no longer sign in, and lose access to all data immediately. Their history stays in the audit log. You can reactivate them later.",
+    "reactivateTitle": "Reactivate {name}?",
+    "reactivateDescription": "They can sign in again with their existing password and regain access for their role."
+  },
+  "roleDialog": {
+    "description": "Choose what {name} can do. The change applies on their next request.",
+    "current": "current",
+    "changed": "{name} is now {role}",
+    "save": "Save role"
+  },
+  "addUser": {
+    "trigger": "Add user",
+    "title": "Add a staff member",
+    "description": "Drivers are records, not users. Only add admins, dispatchers and Safety staff.",
+    "shareTitle": "Share the invite link",
+    "shareDescription": "This link signs the user in once so they can set a password. Treat it like a password.",
+    "modes": {
+      "email": {
+        "label": "Email invite",
+        "help": "Sends an invitation email. The user sets their own password from the link."
+      },
+      "link": {
+        "label": "Invite link",
+        "help": "No email is sent. Copy a one-time invite link and share it through a trusted channel."
+      },
+      "password": {
+        "label": "Temporary password",
+        "help": "For environments without email. The user must choose a new password at first sign-in."
+      }
+    },
+    "workEmail": "Work email",
+    "chooseRole": "Choose a role",
+    "passwordHelp": "At least 12 characters with letters and numbers or symbols.",
+    "smtpTitle": "Requires email delivery",
+    "smtpDescription": "If SMTP is not configured for this environment, use an invite link or a temporary password.",
+    "copyLink": "Copy invite link",
+    "linkExpiry": "The link expires after first use or after the configured OTP lifetime.",
+    "submitEmail": "Send invitation",
+    "submitLink": "Create invite link",
+    "submitPassword": "Create user",
+    "added": "{name} was added",
+    "addedHelp": "Share the temporary password securely. They'll choose a new one at first sign-in.",
+    "linkCreated": "Invitation created for {name}",
+    "sent": "Invitation sent to {email}",
+    "copiedToast": "Invite link copied",
+    "copyFailed": "Copy failed. Select the link and copy it manually."
+  },
+  "errors": {
+    "correctFields": "Please correct the highlighted fields.",
+    "emailInUse": "A user with this email already exists.",
+    "inviteEmailFailed": "The invitation email could not be sent. Email delivery may not be configured: use “Invite link” or “Temporary password” instead.",
+    "inviteFailed": "Could not create the invitation. Try again.",
+    "temporaryPasswordWeak": "The temporary password is too weak.",
+    "createUserFailed": "Could not create the user. Try again.",
+    "ownRole": "You can't change your own role. Ask another admin.",
+    "userNotFound": "User not found.",
+    "verifyAdminsFailed": "Could not verify the remaining admins. Try again.",
+    "lastAdminRole": "This is the last active admin. Promote another admin first.",
+    "roleForbidden": "You don't have permission to change this user's role.",
+    "ownDeactivate": "You can't deactivate your own account.",
+    "lastAdminDeactivate": "This is the last active admin and can't be deactivated.",
+    "reactivateForbidden": "You don't have permission to reactivate this user.",
+    "deactivateForbidden": "You don't have permission to deactivate this user.",
+    "banFailed": "The user was deactivated and has no data access, but their sign-in could not be blocked. Try again.",
+    "companyForbidden": "You don't have permission to change company settings.",
+    "profileUpdateFailed": "Your profile could not be updated. Sign in again.",
+    "currentPasswordIncorrect": "Your current password is incorrect.",
+    "samePassword": "Choose a password different from your current one.",
+    "weakPassword": "This password is too weak."
+  }
+}

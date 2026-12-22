@@ -1,0 +1,31 @@
+{
+  "groups": {
+    "operations": "Operațiuni",
+    "compliance": "Conformitate",
+    "insights": "Analize",
+    "admin": "Administrare"
+  },
+  "items": {
+    "dashboard": { "title": "Panou principal", "description": "Starea flotei, cursele și conformitatea dintr-o privire." },
+    "drivers": { "title": "Șoferi", "description": "Fișele șoferilor, detalii CDL, alocări și disponibilitate." },
+    "fleet": { "title": "Flotă", "description": "Camioane și remorci, starea echipamentelor și alocări." },
+    "loads": { "title": "Dispecerat / Curse", "description": "Creează curse, alocă șoferi și echipamente, urmărește starea." },
+    "hos": { "title": "Ore de serviciu (HOS)", "description": "Jurnale de stare, cronologie de tip ELD și ore rămase." },
+    "cycle": { "title": "Calculator de ciclu", "description": "Recapitulare 60/7 și 70/8, disponibilitate estimată și resetări de 34 de ore." },
+    "documents": { "title": "Documente", "description": "BOL, POD, confirmări de tarif, CDL și alerte de expirare." },
+    "safety": { "title": "Siguranță și conformitate", "description": "Verificări de jurnale, încălcări, investigații și jurnal de audit." },
+    "reports": { "title": "Rapoarte", "description": "Activitatea șoferilor, performanța curselor, venituri și conformitate." },
+    "assistant": { "title": "Asistent AI", "description": "Întrebări despre HOS, curse și documente, pe baza datelor verificate din aplicație." },
+    "settings": { "title": "Setări", "description": "Profilul tău; administratorii gestionează și utilizatorii și setările companiei." }
+  },
+  "segments": {
+    "details": "Detalii",
+    "profile": "Profil",
+    "users": "Utilizatori",
+    "company": "Companie",
+    "new": "Nou",
+    "edit": "Editare",
+    "trailers": "Remorci",
+    "expirations": "Expirări"
+  }
+}

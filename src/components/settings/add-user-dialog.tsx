@@ -21,7 +21,9 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { APP_ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS } from "@/lib/auth/roles";
+import { useT } from "@/i18n/client";
+import { statusLabel } from "@/i18n/status";
+import { APP_ROLES } from "@/lib/auth/roles";
 import { applyServerFieldErrors } from "@/lib/validation/form-errors";
 import {
   createUserWithPasswordSchema,
@@ -35,25 +37,11 @@ import { PasswordInput } from "./password-input";
 
 type Mode = "email" | "link" | "password";
 
-const MODES: { value: Mode; label: string; icon: typeof Mail; help: string }[] = [
-  {
-    value: "email",
-    label: "Email invite",
-    icon: Mail,
-    help: "Sends an invitation email. The user sets their own password from the link.",
-  },
-  {
-    value: "link",
-    label: "Invite link",
-    icon: Link2,
-    help: "No email is sent. Copy a one-time invite link and share it through a trusted channel.",
-  },
-  {
-    value: "password",
-    label: "Temporary password",
-    icon: KeyRound,
-    help: "For environments without email. The user must choose a new password at first sign-in.",
-  },
+/** Labels/help: settings `addUser.modes.<value>.label|help`. */
+const MODES: { value: Mode; icon: typeof Mail }[] = [
+  { value: "email", icon: Mail },
+  { value: "link", icon: Link2 },
+  { value: "password", icon: KeyRound },
 ];
 
 const inviteFormSchema = inviteUserSchema.extend({ temporaryPassword: z.string() });
@@ -65,6 +53,8 @@ export function AddUserDialog() {
   const [mode, setMode] = useState<Mode>("email");
   const [inviteLink, setInviteLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const t = useT("settings");
+  const common = useT("common");
 
   const form = useForm<CreateUserWithPasswordInput, unknown, CreateUserWithPasswordInput>({
     // The temporary password is only validated in "password" mode.
@@ -89,8 +79,8 @@ export function AddUserDialog() {
         }
         return;
       }
-      toast.success(`${values.fullName} was added`, {
-        description: "Share the temporary password securely. They'll choose a new one at first sign-in.",
+      toast.success(t("addUser.added", { name: values.fullName }), {
+        description: t("addUser.addedHelp"),
       });
       setOpen(false);
       reset();
@@ -111,10 +101,10 @@ export function AddUserDialog() {
     }
     if (mode === "link" && result.data.inviteLink) {
       setInviteLink(result.data.inviteLink);
-      toast.success(`Invitation created for ${values.fullName}`);
+      toast.success(t("addUser.linkCreated", { name: values.fullName }));
       return;
     }
-    toast.success(`Invitation sent to ${values.email}`);
+    toast.success(t("addUser.sent", { email: values.email }));
     setOpen(false);
     reset();
   }
@@ -124,9 +114,9 @@ export function AddUserDialog() {
     try {
       await navigator.clipboard.writeText(inviteLink);
       setCopied(true);
-      toast.success("Invite link copied");
+      toast.success(t("addUser.copiedToast"));
     } catch {
-      toast.error("Copy failed. Select the link and copy it manually.");
+      toast.error(t("addUser.copyFailed"));
     }
   }
 
@@ -145,23 +135,19 @@ export function AddUserDialog() {
       <DialogTrigger asChild>
         <Button>
           <UserPlus aria-hidden />
-          Add user
+          {t("addUser.trigger")}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{inviteLink ? "Share the invite link" : "Add a staff member"}</DialogTitle>
-          <DialogDescription>
-            {inviteLink
-              ? "This link signs the user in once so they can set a password. Treat it like a password."
-              : "Drivers are records, not users. Only add admins, dispatchers and Safety staff."}
-          </DialogDescription>
+          <DialogTitle>{inviteLink ? t("addUser.shareTitle") : t("addUser.title")}</DialogTitle>
+          <DialogDescription>{inviteLink ? t("addUser.shareDescription") : t("addUser.description")}</DialogDescription>
         </DialogHeader>
 
         {inviteLink ? (
           <div className="space-y-4">
             <Field>
-              <FieldLabel htmlFor="invite-link">Invite link</FieldLabel>
+              <FieldLabel htmlFor="invite-link">{t("addUser.modes.link.label")}</FieldLabel>
               <div className="flex gap-2">
                 <Input
                   id="invite-link"
@@ -170,12 +156,12 @@ export function AddUserDialog() {
                   className="font-mono text-xs"
                   onFocus={(e) => e.currentTarget.select()}
                 />
-                <Button type="button" variant="outline" onClick={copyLink} aria-label="Copy invite link">
+                <Button type="button" variant="outline" onClick={copyLink} aria-label={t("addUser.copyLink")}>
                   {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-                  {copied ? "Copied" : "Copy"}
+                  {copied ? common("actions.copied") : common("actions.copy")}
                 </Button>
               </div>
-              <FieldDescription>The link expires after first use or after the configured OTP lifetime.</FieldDescription>
+              <FieldDescription>{t("addUser.linkExpiry")}</FieldDescription>
             </Field>
             <DialogFooter>
               <Button
@@ -185,7 +171,7 @@ export function AddUserDialog() {
                   reset();
                 }}
               >
-                Done
+                {common("actions.done")}
               </Button>
             </DialogFooter>
           </div>
@@ -196,15 +182,15 @@ export function AddUserDialog() {
           <form method="post" onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-5">
             <Tabs value={mode} onValueChange={(v) => setMode(v as Mode)}>
               <TabsList className="w-full">
-                {MODES.map(({ value, label, icon: Icon }) => (
-                  <TabsTrigger key={value} value={value} className="flex-1">
+                {MODES.map(({ value, icon: Icon }) => (
+                  <TabsTrigger key={value} value={value} className="min-w-0 flex-1">
                     <Icon aria-hidden />
-                    {label}
+                    <span className="truncate">{t(`addUser.modes.${value}.label`)}</span>
                   </TabsTrigger>
                 ))}
               </TabsList>
             </Tabs>
-            <p className="-mt-2 text-xs text-muted-foreground">{active.help}</p>
+            <p className="-mt-2 text-xs text-muted-foreground">{t(`addUser.modes.${active.value}.help`)}</p>
 
             <FieldGroup>
               <div className="grid gap-5 sm:grid-cols-2">
@@ -213,7 +199,7 @@ export function AddUserDialog() {
                   control={form.control}
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="add-user-name">Full name</FieldLabel>
+                      <FieldLabel htmlFor="add-user-name">{t("profile.fullName")}</FieldLabel>
                       <Input {...field} id="add-user-name" autoComplete="off" aria-invalid={fieldState.invalid} />
                       {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
                     </Field>
@@ -224,7 +210,7 @@ export function AddUserDialog() {
                   control={form.control}
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="add-user-email">Work email</FieldLabel>
+                      <FieldLabel htmlFor="add-user-email">{t("addUser.workEmail")}</FieldLabel>
                       <Input
                         {...field}
                         id="add-user-email"
@@ -244,14 +230,14 @@ export function AddUserDialog() {
                   control={form.control}
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="add-user-password">Temporary password</FieldLabel>
+                      <FieldLabel htmlFor="add-user-password">{t("addUser.modes.password.label")}</FieldLabel>
                       <PasswordInput
                         {...field}
                         id="add-user-password"
                         autoComplete="new-password"
                         aria-invalid={fieldState.invalid}
                       />
-                      <FieldDescription>At least 12 characters with letters and numbers or symbols.</FieldDescription>
+                      <FieldDescription>{t("addUser.passwordHelp")}</FieldDescription>
                       {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
                     </Field>
                   )}
@@ -262,10 +248,8 @@ export function AddUserDialog() {
             {mode === "email" ? (
               <Alert>
                 <Mail aria-hidden />
-                <AlertTitle>Requires email delivery</AlertTitle>
-                <AlertDescription>
-                  If SMTP is not configured for this environment, use an invite link or a temporary password.
-                </AlertDescription>
+                <AlertTitle>{t("addUser.smtpTitle")}</AlertTitle>
+                <AlertDescription>{t("addUser.smtpDescription")}</AlertDescription>
               </Alert>
             ) : null}
 
@@ -279,11 +263,15 @@ export function AddUserDialog() {
                   reset();
                 }}
               >
-                Cancel
+                {common("actions.cancel")}
               </Button>
               <Button type="submit" disabled={submitting}>
                 {submitting ? <Loader2 className="animate-spin" aria-hidden /> : null}
-                {mode === "email" ? "Send invitation" : mode === "link" ? "Create invite link" : "Create user"}
+                {mode === "email"
+                  ? t("addUser.submitEmail")
+                  : mode === "link"
+                    ? t("addUser.submitLink")
+                    : t("addUser.submitPassword")}
               </Button>
             </DialogFooter>
           </form>
@@ -298,26 +286,28 @@ function RoleField({
 }: {
   control: Control<CreateUserWithPasswordInput, unknown, CreateUserWithPasswordInput>;
 }) {
+  const t = useT("settings");
+  const common = useT("common");
   return (
     <Controller
       name="role"
       control={control}
       render={({ field, fieldState }) => (
         <Field data-invalid={fieldState.invalid}>
-          <FieldLabel htmlFor="add-user-role">Role</FieldLabel>
+          <FieldLabel htmlFor="add-user-role">{t("users.columns.role")}</FieldLabel>
           <Select value={field.value} onValueChange={field.onChange}>
             <SelectTrigger id="add-user-role" className="w-full" aria-invalid={fieldState.invalid}>
-              <SelectValue placeholder="Choose a role" />
+              <SelectValue placeholder={t("addUser.chooseRole")} />
             </SelectTrigger>
             <SelectContent>
               {APP_ROLES.map((role) => (
                 <SelectItem key={role} value={role}>
-                  {ROLE_LABELS[role]}
+                  {statusLabel(common, "role", role)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <FieldDescription>{ROLE_DESCRIPTIONS[field.value]}</FieldDescription>
+          <FieldDescription>{common.dynamic(`roles.${field.value}.description`)}</FieldDescription>
           {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
         </Field>
       )}

@@ -71,7 +71,7 @@ export function StatCard({
     <>
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1">
-          <span className="truncate text-[13px] font-medium text-muted-foreground" title={label}>
+          <span className="line-clamp-2 text-[13px] leading-snug font-medium break-words text-muted-foreground" title={label}>
             {label}
           </span>
           {info ? (
@@ -98,8 +98,8 @@ export function StatCard({
           {display}
         </span>
       </div>
-      <div className="mt-2 flex min-h-4 items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span className="truncate" title={typeof hint === "string" ? hint : undefined}>
+      <div className="mt-2 flex min-h-4 items-start justify-between gap-2 text-xs text-muted-foreground">
+        <span className="line-clamp-2 break-words" title={typeof hint === "string" ? hint : undefined}>
           {hint}
         </span>
         {href ? (

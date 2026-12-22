@@ -1,0 +1,31 @@
+{
+  "groups": {
+    "operations": "Operations",
+    "compliance": "Compliance",
+    "insights": "Insights",
+    "admin": "Admin"
+  },
+  "items": {
+    "dashboard": { "title": "Dashboard", "description": "Fleet status, loads and compliance at a glance." },
+    "drivers": { "title": "Drivers", "description": "Driver records, CDL details, assignments and availability." },
+    "fleet": { "title": "Fleet", "description": "Trucks and trailers, equipment status and assignments." },
+    "loads": { "title": "Dispatch / Loads", "description": "Create loads, assign drivers and equipment, track status." },
+    "hos": { "title": "Hours of Service", "description": "Duty-status logs, ELD-style timeline and remaining hours." },
+    "cycle": { "title": "Cycle Calculator", "description": "60/7 and 70/8 recap, projected availability and 34-hour restarts." },
+    "documents": { "title": "Documents", "description": "BOLs, PODs, rate confirmations, CDLs and expiration alerts." },
+    "safety": { "title": "Safety & Compliance", "description": "Log reviews, violations, investigations and the audit trail." },
+    "reports": { "title": "Reports", "description": "Driver activity, load performance, revenue and compliance reports." },
+    "assistant": { "title": "AI Assistant", "description": "Ask about HOS, loads and documents using verified app data." },
+    "settings": { "title": "Settings", "description": "Your profile; admins also manage users and company settings." }
+  },
+  "segments": {
+    "details": "Details",
+    "profile": "Profile",
+    "users": "Users",
+    "company": "Company",
+    "new": "New",
+    "edit": "Edit",
+    "trailers": "Trailers",
+    "expirations": "Expirations"
+  }
+}

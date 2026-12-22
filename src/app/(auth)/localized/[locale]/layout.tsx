@@ -1,5 +1,6 @@
 import { Clock, Route, ShieldCheck } from "lucide-react";
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 
 import { HtmlLang, I18nProvider } from "@/i18n/client";
 import { isLocale, LOCALES } from "@/i18n/config";
@@ -24,7 +25,13 @@ export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
 }
 
-export default async function AuthLayout({ children, params }: LayoutProps<"/localized/[locale]">) {
+export default async function AuthLayout({
+  children,
+  params,
+}: {
+  children: ReactNode;
+  params: Promise<{ locale: string }>;
+}) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const t = getTranslatorSync("auth", locale);

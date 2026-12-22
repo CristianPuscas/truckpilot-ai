@@ -53,7 +53,7 @@ export function localizeActivityTitle(
       }
       break;
     case "document_uploaded":
-      if ((m = /^Document uploaded: (.+)$/s.exec(title))) return t("activity.documentUploaded", { title: m[1] });
+      if ((m = /^Document uploaded: ([\s\S]+)$/.exec(title))) return t("activity.documentUploaded", { title: m[1] });
       break;
     case "violation_created":
       if ((m = /^Violation: (.+) — (.+)$/.exec(title))) {

@@ -61,11 +61,9 @@ export function useT<N extends Namespace>(namespace: N): Translator<N> {
 export function useMessageTranslator(): (message: string | null | undefined) => string {
   const value = use(I18nContext);
   const payload = value ? (isPromise<I18nPayload>(value) ? use(value) : value) : null;
-  return useMemo(() => {
-    if (!payload) return (message) => message ?? "";
-    const t = createTranslator(payload.locale, "errors", payload.messages);
-    return (message) => t.message(message);
-  }, [payload]);
+  if (!payload) return (message) => message ?? "";
+  const t = createTranslator(payload.locale, "errors", payload.messages);
+  return (message) => t.message(message);
 }
 
 export function useFormatter(): Formatter {

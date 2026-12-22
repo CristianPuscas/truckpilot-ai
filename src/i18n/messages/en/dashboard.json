@@ -1,0 +1,139 @@
+{
+  "meta": { "title": "Dashboard" },
+  "title": "Dashboard",
+  "subtitle": "Live fleet, load and compliance overview",
+  "timezoneNote": "Times in <b>{tz}</b> (home terminal)",
+  "error": {
+    "title": "The dashboard couldn't load",
+    "description": "Something went wrong while loading fleet data. Try again; if it keeps failing, share the support code with your administrator."
+  },
+  "sections": {
+    "stats": "fleet statistics",
+    "fleetActivity": "fleet activity",
+    "driverStatus": "driver status",
+    "drivers": "drivers",
+    "hosAlerts": "HOS alerts",
+    "recentActivity": "recent activity",
+    "notifications": "notifications"
+  },
+  "scope": {
+    "label": "Driver scope",
+    "mine": "My drivers",
+    "all": "All drivers"
+  },
+  "stats": {
+    "emptyMine": "No drivers are assigned to you yet, so every figure below is zero.",
+    "emptyAll": "No drivers or loads have been recorded yet. These figures are real counts and will fill in as data is added.",
+    "totalDrivers": "Total drivers",
+    "inactiveHint": "{count} on leave or inactive",
+    "excludesTerminated": "Excludes terminated",
+    "activeDrivers": "Active drivers",
+    "activeHint": "Employment status active",
+    "available": "Available",
+    "availableHint": "Active, not driving, no load",
+    "onDuty": "On duty",
+    "onDutySplit": "{driving} driving · {notDriving} not driving",
+    "onDutyHint": "Driving or on duty",
+    "sleeper": "Sleeper berth",
+    "sleeperHint": "Latest status: sleeper",
+    "onBreak": "On break",
+    "onBreakHint": "Off duty mid-shift, < 10 h",
+    "hosWarnings": "HOS warnings",
+    "hosWarningsHint": "Warning, out of hours or violation",
+    "noHosData": "No HOS data yet",
+    "hosWarningsInfo": "Active drivers whose current HOS engine snapshot (≤ 30 min old) is at warning, out of hours or violation. An operational aid, not a legal compliance determination.",
+    "noHosDataInfo": "No driver has duty-status events in the last 9 days, so no HOS snapshot exists yet. Nothing is estimated.",
+    "activeLoads": "Active loads",
+    "activeLoadsHint": "Assigned through in transit",
+    "pendingDeliveries": "Pending deliveries",
+    "overdueHint": "{count} past delivery time",
+    "pendingHint": "Picked up or in transit",
+    "completedLoads": "Completed loads",
+    "completedHint": "Delivered in the last 30 days"
+  },
+  "fleetActivity": {
+    "title": "Fleet activity",
+    "description": "Loads picked up and delivered, and fleet driving hours per day",
+    "descriptionMine": "Loads picked up and delivered, and fleet driving hours per day — my drivers",
+    "emptyTitle": "No activity in the last 14 days",
+    "emptyNoDrivers": "Add drivers and loads, then duty-status events and load status changes will chart here.",
+    "emptyNoEvents": "No duty-status events or load pick-ups/deliveries were recorded in this window.",
+    "delivered": "Delivered",
+    "pickedUp": "Picked up",
+    "drivingHours": "Driving hours",
+    "range": "Range",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "view": "View",
+    "chartView": "Chart view",
+    "tableView": "Table view",
+    "loadsPerDay": "Loads per day",
+    "fleetDrivingHours": "Fleet driving hours",
+    "table": {
+      "day": "Day",
+      "created": "Created",
+      "drivingH": "Driving h",
+      "onDutyH": "On duty h"
+    }
+  },
+  "driverStatus": {
+    "title": "Driver status",
+    "description": "Latest duty status of active drivers",
+    "emptyTitle": "No active drivers",
+    "emptyDescription": "Driver status appears once active drivers exist.",
+    "noEvents": "No duty-status events recorded yet, so every driver shows “No data”.",
+    "active": "active",
+    "availability": "Availability",
+    "activeCount": "{count} active"
+  },
+  "driversNow": {
+    "title": "Drivers right now",
+    "description": "Working drivers first, longest in current status on top",
+    "emptyDescription": "Active drivers and their current duty status are listed here.",
+    "driver": "Driver",
+    "status": "Status",
+    "since": "Since",
+    "load": "Load",
+    "driveLeft": "Drive left",
+    "driveLeftTitle": "Drive time remaining from the current HOS engine snapshot",
+    "noSnapshot": "No current HOS snapshot"
+  },
+  "hosAlerts": {
+    "title": "HOS alerts",
+    "description": "Drivers near or past an Hours of Service limit",
+    "noDataTitle": "No HOS data yet",
+    "noDataDescription": "Remaining drive, shift and cycle time are computed by the HOS engine from duty-status events. No driver has events in the last 9 days, so no HOS figures are shown or estimated.",
+    "emptyTitle": "No HOS alerts",
+    "emptyDescription": "Every active driver is within the configured warning thresholds.",
+    "limit": "limit: {factor}",
+    "clocks": "D {drive} · S {shift}",
+    "footnote": "HOS engine snapshots, refreshed when older than 15 min; as of {time}. Times in <b>{tz}</b> (home terminal). D = drive, S = shift remaining (h:mm).",
+    "queueTitle": "Compliance queue",
+    "openViolations": "Open violations",
+    "pendingCorrections": "Pending log corrections",
+    "expiringItems": "Expiring or expired items"
+  },
+  "notifications": {
+    "title": "Important notifications",
+    "description": "Your unread warnings and critical alerts",
+    "emptyTitle": "No unread alerts",
+    "emptyDescription": "Warnings and critical notifications addressed to you will appear here.",
+    "markRead": "Mark as read",
+    "markReadLabel": "Mark “{title}” as read"
+  },
+  "recentActivity": {
+    "title": "Recent activity",
+    "description": "Loads, duty status, documents, violations and corrections",
+    "emptyTitle": "No activity recorded yet",
+    "emptyDescription": "Load status changes, duty-status events, documents, violations and corrections will be listed here as they happen."
+  },
+  "activity": {
+    "loadCreated": "Load {load} created",
+    "loadStatus": "Load {load}: {from} → {to}",
+    "dutyStatus": "{driver}: {status}",
+    "documentUploaded": "Document uploaded: {title}",
+    "violationCreated": "Violation: {rule} — {driver}",
+    "correctionRequested": "Log correction requested — {driver}",
+    "correctionApproved": "Log correction approved — {driver}",
+    "correctionRejected": "Log correction rejected — {driver}"
+  }
+}
