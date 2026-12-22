@@ -5,6 +5,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { can } from "@/lib/auth/permissions";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { deleteDocument, setDocumentArchived } from "@/server/actions/documents";
 
@@ -126,6 +127,9 @@ export function useDocumentActions({
         canReview={permissions.canReview}
         canArchive={previewDoc ? canArchiveDocument(previewDoc, permissions) : false}
         canDelete={permissions.canDelete}
+        canAnalyze={can(permissions.role, "ai.use")}
+        canApplyAi={previewDoc ? canArchiveDocument(previewDoc, permissions) : false}
+        onAiApplied={onChanged}
         onReview={openReview}
         onToggleArchive={(d) => void toggleArchive(d)}
         onDelete={requestDelete}

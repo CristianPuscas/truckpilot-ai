@@ -67,7 +67,7 @@ end $$;
 
 -- 06_rls_matrix: the §3.2 policy matrix. SELECT visibility for every table/view per
 -- role (admin, dispatcher, safety, inactive, anon) and the important write rules.
-select plan(224);
+select plan(244);
 
 select pg_temp.mk_user('a0000000-0000-4000-8000-000000000001', 'rm.admin@tests.truckpilot.test', 'admin');
 select pg_temp.mk_user('a0000000-0000-4000-8000-000000000002', 'rm.dispatcher@tests.truckpilot.test', 'dispatcher');
@@ -105,6 +105,10 @@ insert into public.documents (id, document_type, title, storage_path, file_name,
 values ('0d000000-0000-4000-8000-000000000001', 'cdl', 'Matrix CDL',
         'drivers/d0000000-0000-4000-8000-000000000001/0d000000-0000-4000-8000-000000000001/cdl.pdf', 'cdl.pdf', 'application/pdf', 1000,
         'd0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000002');
+-- Phase 6: an AI analysis of the matrix document (read like documents: every staff role).
+insert into public.document_analyses (id, document_id, document_type, status, model, error_code, requested_by)
+values ('0a000000-0000-4000-8000-000000000001', '0d000000-0000-4000-8000-000000000001', 'cdl', 'failed', 'claude-opus-5-5',
+        'UPSTREAM', 'a0000000-0000-4000-8000-000000000002');
 -- Phase 4 documents: a pending upload intent is visible only to its creator (the dispatcher).
 insert into public.document_upload_intents (id, storage_path, document_type, title, file_name, mime_type, size_bytes, created_by)
 values ('1a000000-0000-4000-8000-0000000000aa',
@@ -118,6 +122,12 @@ insert into public.safety_review_notes (review_id, author_id, body)
 values ('50000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000003', 'Matrix note');
 insert into public.notifications (id, recipient_id, type, title)
 values ('0f000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000002', 'system', 'Matrix notification');
+-- Phase 6 AI: a dispatcher's own conversation, message and rate-counter row (own rows only, admin included).
+insert into public.ai_conversations (id, user_id, title)
+values ('0c000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000002', 'Matrix chat');
+insert into public.ai_messages (conversation_id, role, content)
+values ('0c000000-0000-4000-8000-000000000001', 'user', '[{"type":"text","text":"Matrix question"}]');
+insert into public.ai_request_log (user_id) values ('a0000000-0000-4000-8000-000000000002');
 
 -- object → filter → who sees the fixture row (a = admin, d = dispatcher, s = safety)
 create temp table fx (obj text primary key, filter text not null, seen_by text not null);
@@ -135,6 +145,7 @@ insert into fx values
   ('load_assignments',            $$load_id = 'b0000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('load_status_history',         $$load_id = 'b0000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('documents',                   $$id = '0d000000-0000-4000-8000-000000000001'$$, 'ads'),
+  ('document_analyses',           $$id = '0a000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('document_upload_intents',     $$id = '1a000000-0000-4000-8000-0000000000aa'$$, 'd'),
   ('v_documents_list',            $$id = '0d000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('violations',                  $$id = '0e000000-0000-4000-8000-000000000001'$$, 'ads'),
@@ -142,6 +153,9 @@ insert into fx values
   ('safety_review_notes',         $$review_id = '50000000-0000-4000-8000-000000000001'$$, 'as'),
   ('audit_logs',                  $$table_name = 'drivers' and record_id = 'd0000000-0000-4000-8000-000000000001' and action = 'insert'$$, 'as'),
   ('notifications',               $$id = '0f000000-0000-4000-8000-000000000001'$$, 'd'),
+  ('ai_conversations',            $$id = '0c000000-0000-4000-8000-000000000001'$$, 'd'),
+  ('ai_messages',                 $$conversation_id = '0c000000-0000-4000-8000-000000000001'$$, 'd'),
+  ('ai_request_log',              $$user_id = 'a0000000-0000-4000-8000-000000000002'$$, 'd'),
   ('v_driver_current_status',     $$driver_id = 'd0000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('v_driver_current_assignment', $$driver_id = 'd0000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('v_drivers_list',              $$id = 'd0000000-0000-4000-8000-000000000001'$$, 'ads'),

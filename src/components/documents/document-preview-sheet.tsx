@@ -15,6 +15,7 @@ import {
   LinkedEntities,
   ReviewStatusBadge,
 } from "./document-cells";
+import { DocumentAiAnalysis } from "./document-ai-analysis";
 import type { DocumentRow, DocumentsContext } from "./types";
 
 function Item({ label, children }: { label: string; children: ReactNode }) {
@@ -40,9 +41,12 @@ export function DocumentPreviewSheet({
   canReview,
   canArchive,
   canDelete,
+  canAnalyze = false,
+  canApplyAi = false,
   onReview,
   onToggleArchive,
   onDelete,
+  onAiApplied,
 }: {
   document: DocumentRow | null;
   open: boolean;
@@ -51,9 +55,14 @@ export function DocumentPreviewSheet({
   canReview: boolean;
   canArchive: boolean;
   canDelete: boolean;
+  /** "Analyze with AI" (ai.use roles). */
+  canAnalyze?: boolean;
+  /** Apply AI-suggested dates (same rule as editing the document). */
+  canApplyAi?: boolean;
   onReview?: (doc: DocumentRow) => void;
   onToggleArchive?: (doc: DocumentRow) => void;
   onDelete?: (doc: DocumentRow) => void;
+  onAiApplied?: () => void;
 }) {
   // Image loads retry twice (each request signs a fresh URL) before showing an error.
   const [imageTry, setImageTry] = useState<{ id: string; attempt: number } | null>(null);
@@ -108,7 +117,8 @@ export function DocumentPreviewSheet({
                 )}
               </div>
 
-              <dl className="grid shrink-0 grid-cols-2 content-start gap-x-4 gap-y-3 lg:w-64 lg:grid-cols-1">
+              <div className="flex shrink-0 flex-col gap-4 lg:w-72">
+              <dl className="grid grid-cols-2 content-start gap-x-4 gap-y-3 lg:grid-cols-1">
                 <Item label="Type">{DOCUMENT_TYPE_LABELS[doc.documentType]}</Item>
                 <Item label="Linked to">
                   <LinkedEntities doc={doc} />
@@ -148,6 +158,8 @@ export function DocumentPreviewSheet({
                   </Item>
                 ) : null}
               </dl>
+              {canAnalyze ? <DocumentAiAnalysis doc={doc} canApply={canApplyAi} onApplied={onAiApplied} /> : null}
+              </div>
             </div>
 
             <SheetFooter className="flex-row flex-wrap justify-end gap-2 border-t">

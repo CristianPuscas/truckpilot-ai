@@ -16,7 +16,8 @@
     "db:types": "SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io SUPABASE_TELEMETRY_DISABLED=1 supabase gen types typescript --local --schema public > src/lib/supabase/database.types.ts",
     "db:gen-load-status": "tsx scripts/gen-load-status-fixture.ts",
     "bootstrap:admin": "tsx scripts/bootstrap-admin.ts",
-    "seed:demo-users": "tsx scripts/seed-demo-users.ts"
+    "seed:demo-users": "tsx scripts/seed-demo-users.ts",
+    "ai:eval": "tsx scripts/ai-eval.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
