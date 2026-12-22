@@ -1468,3 +1468,9 @@ pgTAP tests assert that this map and the RLS matrix agree.
 - /home/user/truckpilot-ai/src/proxy.ts with /home/user/truckpilot-ai/src/lib/supabase/{server,middleware,admin}.ts (session flow under Next 16.5 and Cache Components)
 - /home/user/truckpilot-ai/src/domain/hos/compute.ts (deterministic engine, Phase 3)
 
+
+### Phase 5 verification follow-ups (low, deferred to Phase 7)
+- L-1: DB requires a violation resolution note only for dismissed/resolved; the server action requires a note on every status change. Decide whether every status change needs a note at DB level.
+- I-2: export route comment says 401 for signed-out callers; the proxy redirects (307) first.
+- I-3: revenue / driver activity inner-join the active load assignment; delivery performance left-joins. Align once delivered loads without assignments are possible.
+- I-4: CSV neutralization does not cover a leading space before `=`; consider trimming before the check.

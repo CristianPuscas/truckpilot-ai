@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { reportSubRoutePermissions } from "@/domain/reports/catalog";
 import { can, type Permission } from "@/lib/auth/permissions";
 import { APP_ROLES, type AppRole } from "@/lib/auth/roles";
 
@@ -164,10 +165,12 @@ export function getNavItem(href: string): NavItem {
  * Sub-routes that need more than access to their parent module. Settings is
  * open to every role (own profile), but these pages are admin-only.
  */
-export const SUB_ROUTE_PERMISSIONS = {
+export const SUB_ROUTE_PERMISSIONS: Record<string, Permission> = {
   "/settings/users": "users.manage",
   "/settings/company": "settings.manage",
-} as const satisfies Record<string, Permission>;
+  // Compliance / financial reports (and their CSV export) inside /reports (§6.6).
+  ...reportSubRoutePermissions(),
+};
 
 function pathMatches(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -179,10 +182,10 @@ function pathMatches(pathname: string, href: string): boolean {
  * route (public/auth pages, API, unknown paths), i.e. no role rule applies.
  */
 export function rolesForPath(pathname: string): AppRole[] | null {
-  const sub = (Object.keys(SUB_ROUTE_PERMISSIONS) as Array<keyof typeof SUB_ROUTE_PERMISSIONS>)
+  const sub = Object.keys(SUB_ROUTE_PERMISSIONS)
     .filter((href) => pathMatches(pathname, href))
     .sort((a, b) => b.length - a.length)[0];
-  if (sub) return APP_ROLES.filter((r) => can(r, SUB_ROUTE_PERMISSIONS[sub]));
+  if (sub) return APP_ROLES.filter((r) => can(r, SUB_ROUTE_PERMISSIONS[sub]!));
   const item = matchNavItem(pathname);
   if (!item) return null;
   return APP_ROLES.filter((r) => canSeeNavItem(r, item));

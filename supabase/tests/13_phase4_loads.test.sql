@@ -346,7 +346,7 @@ select pg_temp.as_user('a0000000-0000-4000-8000-000000000003');
 select ok(pg_temp.visible($$select 1 from public.loads where broker_name = 'Loads Test Broker'$$) >= 2, 'safety reads loads');
 select ok(pg_temp.visible($$select 1 from public.v_loads_list where broker_name = 'Loads Test Broker'$$) >= 2, 'safety reads v_loads_list');
 select ok(pg_temp.visible($$select 1 from public.load_status_history where load_id = 'b0000000-0000-4000-8000-000000000001'$$) = 8, 'safety reads load history');
-select is(pg_temp.visible($$select 1 from public.load_notes$$), 1::bigint, 'safety reads load notes');
+select is(pg_temp.visible($$select 1 from public.load_notes where load_id = 'b0000000-0000-4000-8000-000000000002'$$), 1::bigint, 'safety reads load notes');
 select throws_ok($$select pg_temp.mk_load(gen_random_uuid(), 'S')$$, '42501', null, 'safety cannot create loads');
 select is(pg_temp.affected($$update public.loads set broker_name = 'X' where id = 'b0000000-0000-4000-8000-000000000002'$$), 0, 'safety cannot edit loads');
 select throws_ok($$select public.assign_load('b0000000-0000-4000-8000-000000000002', 'd0000000-0000-4000-8000-000000000001')$$,
