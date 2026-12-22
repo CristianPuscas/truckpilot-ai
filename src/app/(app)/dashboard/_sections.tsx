@@ -28,6 +28,7 @@ import {
   type DashboardScope,
 } from "@/server/queries/dashboard";
 import { getImportantNotifications } from "@/server/queries/notifications";
+import { ensureDocumentExpiryAlerts } from "@/server/services/document-alerts";
 
 /*
  * Each dashboard widget is its own async server component. The page wraps every
@@ -202,6 +203,9 @@ export async function HosAlertsSection({ scope }: ScopeProps) {
 }
 
 export async function ImportantNotificationsSection() {
+  // Document / CDL expiry alerts are created on dashboard load until the Phase 7 cron
+  // (deduped + throttled in the database; never throws).
+  await ensureDocumentExpiryAlerts();
   const [items, tz] = await Promise.all([getImportantNotifications(5), loadTimezone()]);
   return (
     <DashboardSection

@@ -81,6 +81,13 @@ select results_eq(
 select policies_are('storage', 'objects', array['docs_read','docs_insert','docs_delete'],
                     'storage.objects has exactly the read/insert/delete policies (no update)');
 
+-- Phase 4: uploads need a live upload intent for the exact path (issued by createDocumentUpload).
+insert into public.document_upload_intents (id, storage_path, document_type, title, file_name, mime_type, size_bytes, created_by)
+values ('e0000000-0000-4000-8000-000000000001', 'drivers/d0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-000000000001/cdl.pdf',
+        'cdl', 'CDL', 'cdl.pdf', 'application/pdf', 100, 'a0000000-0000-4000-8000-000000000002'),
+       ('e0000000-0000-4000-8000-000000000002', 'company/00000000-0000-0000-0000-000000000000/e0000000-0000-4000-8000-000000000002/ins.pdf',
+        'insurance', 'Insurance', 'ins.pdf', 'application/pdf', 100, 'a0000000-0000-4000-8000-000000000002');
+
 -- upload as dispatcher
 select pg_temp.as_user('a0000000-0000-4000-8000-000000000002');
 select lives_ok($$insert into storage.objects (bucket_id, name, owner, owner_id)

@@ -1,23 +1,25 @@
-import { ArrowLeft, FileText, Route } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { DocumentsTable } from "@/components/documents/documents-table";
 import { AssignmentHistory } from "@/components/drivers/assignment-history";
 import { DriverAuditHistory } from "@/components/drivers/driver-audit-history";
 import { DriverDetailActions } from "@/components/drivers/driver-detail-actions";
 import { DriverHosTab } from "@/components/drivers/driver-hos-tab";
+import { DriverLoadsTab } from "@/components/drivers/driver-loads-tab";
 import { DriverOverview, type AssignmentControls } from "@/components/drivers/driver-overview";
 import { DriverTabs, type DriverTab } from "@/components/drivers/driver-tabs";
 import type { DriverFormDriver } from "@/components/drivers/types";
 import { rolesForRoute } from "@/components/layout/nav-config";
-import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { can } from "@/lib/auth/permissions";
 import { requireRole } from "@/lib/auth/session";
 import { getDriverHos } from "@/server/queries/hos";
+import { listDriverLoads } from "@/server/queries/loads";
 import {
   getAssignmentOptions,
   getComplianceContext,
@@ -44,13 +46,14 @@ export default async function DriverPage({ params, searchParams }: PageProps<"/d
   const canAssign = can(staff.role, "assignments.write");
   const canAudit = can(staff.role, "audit.read");
 
-  const [compliance, assignments, dispatchers, options, audit, hos] = await Promise.all([
+  const [compliance, assignments, dispatchers, options, audit, hos, driverLoads] = await Promise.all([
     getComplianceContext(),
     listDriverAssignments(driver.id),
     listDispatchers(),
     canAssign ? getAssignmentOptions(driver.id) : Promise.resolve(NO_OPTIONS),
     canAudit ? getDriverAuditHistory(driver.id) : Promise.resolve([] as AuditEntry[]),
     getDriverHos(driver.id),
+    listDriverLoads(driver.id),
   ]);
   const now = new Date().toISOString();
   const tz = compliance.timeZone;
@@ -112,18 +115,10 @@ export default async function DriverPage({ params, searchParams }: PageProps<"/d
     {
       value: "loads",
       label: "Loads",
-      content: (
-        <EmptyState
-          variant="card"
-          icon={Route}
-          title="Load history arrives with Dispatch (Phase 4)"
-          description={
-            driver.activeLoadNumber
-              ? `Currently on load ${driver.activeLoadNumber}. The full list of this driver's loads will appear here once the Dispatch module ships.`
-              : "The list of loads this driver hauled will appear here once the Dispatch module ships. Nothing here is simulated."
-          }
-        />
+      badge: (
+        <span className="ml-1 rounded bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">{driverLoads.length}</span>
       ),
+      content: <DriverLoadsTab rows={driverLoads} />,
     },
     {
       value: "hos",
@@ -134,11 +129,12 @@ export default async function DriverPage({ params, searchParams }: PageProps<"/d
       value: "documents",
       label: "Documents",
       content: (
-        <EmptyState
-          variant="card"
-          icon={FileText}
-          title="Documents arrive in Phase 4"
-          description="CDL scans, medical cards and other driver documents will be uploaded and reviewed here."
+        <DocumentsTable
+          driverId={driver.id}
+          canUpload={can(staff.role, "documents.upload")}
+          canReview={can(staff.role, "documents.review")}
+          canDelete={can(staff.role, "documents.delete")}
+          defaultUploadType="cdl"
         />
       ),
     },

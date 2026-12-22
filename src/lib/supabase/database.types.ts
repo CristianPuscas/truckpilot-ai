@@ -136,6 +136,145 @@ export type Database = {
           },
         ];
       };
+      document_upload_intents: {
+        Row: {
+          created_at: string;
+          created_by: string;
+          document_type: Database["public"]["Enums"]["document_type"];
+          driver_id: string | null;
+          expires_at: string;
+          expires_on: string | null;
+          file_name: string;
+          id: string;
+          issued_on: string | null;
+          load_id: string | null;
+          mime_type: string;
+          notes: string | null;
+          size_bytes: number;
+          storage_path: string;
+          title: string;
+          trailer_id: string | null;
+          truck_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string;
+          document_type: Database["public"]["Enums"]["document_type"];
+          driver_id?: string | null;
+          expires_at?: string;
+          expires_on?: string | null;
+          file_name: string;
+          id?: string;
+          issued_on?: string | null;
+          load_id?: string | null;
+          mime_type: string;
+          notes?: string | null;
+          size_bytes: number;
+          storage_path: string;
+          title: string;
+          trailer_id?: string | null;
+          truck_id?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string;
+          document_type?: Database["public"]["Enums"]["document_type"];
+          driver_id?: string | null;
+          expires_at?: string;
+          expires_on?: string | null;
+          file_name?: string;
+          id?: string;
+          issued_on?: string | null;
+          load_id?: string | null;
+          mime_type?: string;
+          notes?: string | null;
+          size_bytes?: number;
+          storage_path?: string;
+          title?: string;
+          trailer_id?: string | null;
+          truck_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "document_upload_intents_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "document_upload_intents_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "drivers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "document_upload_intents_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_driver_current_status";
+            referencedColumns: ["driver_id"];
+          },
+          {
+            foreignKeyName: "document_upload_intents_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "document_upload_intents_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "loads";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "document_upload_intents_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_driver_current_status";
+            referencedColumns: ["active_load_id"];
+          },
+          {
+            foreignKeyName: "document_upload_intents_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["active_load_id"];
+          },
+          {
+            foreignKeyName: "document_upload_intents_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_loads_current";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "document_upload_intents_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_loads_list";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "document_upload_intents_trailer_id_fkey";
+            columns: ["trailer_id"];
+            isOneToOne: false;
+            referencedRelation: "trailers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "document_upload_intents_truck_id_fkey";
+            columns: ["truck_id"];
+            isOneToOne: false;
+            referencedRelation: "trucks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       documents: {
         Row: {
           archived_at: string | null;
@@ -261,6 +400,13 @@ export type Database = {
             columns: ["load_id"];
             isOneToOne: false;
             referencedRelation: "v_loads_current";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "documents_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_loads_list";
             referencedColumns: ["id"];
           },
           {
@@ -1010,6 +1156,13 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
+            foreignKeyName: "load_assignments_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_loads_list";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "load_assignments_trailer_id_fkey";
             columns: ["trailer_id"];
             isOneToOne: false;
@@ -1028,6 +1181,74 @@ export type Database = {
             columns: ["unassigned_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      load_notes: {
+        Row: {
+          author_id: string;
+          body: string;
+          created_at: string;
+          id: number;
+          load_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          author_id?: string;
+          body: string;
+          created_at?: string;
+          id?: never;
+          load_id: string;
+        };
+        Update: {
+          author_id?: string;
+          body?: string;
+          created_at?: string;
+          id?: never;
+          load_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "load_notes_author_id_fkey";
+            columns: ["author_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "load_notes_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "loads";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "load_notes_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_driver_current_status";
+            referencedColumns: ["active_load_id"];
+          },
+          {
+            foreignKeyName: "load_notes_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["active_load_id"];
+          },
+          {
+            foreignKeyName: "load_notes_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_loads_current";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "load_notes_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_loads_list";
             referencedColumns: ["id"];
           },
         ];
@@ -1097,6 +1318,13 @@ export type Database = {
             referencedRelation: "v_loads_current";
             referencedColumns: ["id"];
           },
+          {
+            foreignKeyName: "load_status_history_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_loads_list";
+            referencedColumns: ["id"];
+          },
         ];
       };
       loads: {
@@ -1117,6 +1345,7 @@ export type Database = {
           delivery_facility: string | null;
           delivery_postal_code: string | null;
           delivery_state: string;
+          delivery_timezone: string;
           equipment_type: Database["public"]["Enums"]["trailer_type"] | null;
           id: string;
           load_number: string;
@@ -1127,6 +1356,7 @@ export type Database = {
           pickup_facility: string | null;
           pickup_postal_code: string | null;
           pickup_state: string;
+          pickup_timezone: string;
           rate_cents: number;
           special_instructions: string | null;
           status: Database["public"]["Enums"]["load_status"];
@@ -1152,6 +1382,7 @@ export type Database = {
           delivery_facility?: string | null;
           delivery_postal_code?: string | null;
           delivery_state: string;
+          delivery_timezone?: string;
           equipment_type?: Database["public"]["Enums"]["trailer_type"] | null;
           id?: string;
           load_number?: string;
@@ -1162,6 +1393,7 @@ export type Database = {
           pickup_facility?: string | null;
           pickup_postal_code?: string | null;
           pickup_state: string;
+          pickup_timezone?: string;
           rate_cents: number;
           special_instructions?: string | null;
           status?: Database["public"]["Enums"]["load_status"];
@@ -1186,6 +1418,7 @@ export type Database = {
           delivery_facility?: string | null;
           delivery_postal_code?: string | null;
           delivery_state?: string;
+          delivery_timezone?: string;
           equipment_type?: Database["public"]["Enums"]["trailer_type"] | null;
           id?: string;
           load_number?: string;
@@ -1196,6 +1429,7 @@ export type Database = {
           pickup_facility?: string | null;
           pickup_postal_code?: string | null;
           pickup_state?: string;
+          pickup_timezone?: string;
           rate_cents?: number;
           special_instructions?: string | null;
           status?: Database["public"]["Enums"]["load_status"];
@@ -1457,6 +1691,13 @@ export type Database = {
             columns: ["document_id"];
             isOneToOne: false;
             referencedRelation: "documents";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "safety_reviews_document_id_fkey";
+            columns: ["document_id"];
+            isOneToOne: false;
+            referencedRelation: "v_documents_list";
             referencedColumns: ["id"];
           },
           {
@@ -1814,6 +2055,129 @@ export type Database = {
         };
         ComputedFields: never;
         Relationships: [];
+      };
+      v_documents_list: {
+        Row: {
+          archived_at: string | null;
+          document_type: Database["public"]["Enums"]["document_type"];
+          driver_code: string | null;
+          driver_id: string | null;
+          driver_name: string | null;
+          expires_on: string | null;
+          expiry_days_remaining: number | null;
+          expiry_state: string | null;
+          file_name: string;
+          id: string;
+          issued_on: string | null;
+          load_id: string | null;
+          load_number: string | null;
+          mime_type: string;
+          notes: string | null;
+          review_note: string | null;
+          review_status: Database["public"]["Enums"]["document_review_status"];
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+          reviewer_name: string | null;
+          search_text: string | null;
+          sha256: string | null;
+          size_bytes: number;
+          storage_path: string;
+          title: string;
+          trailer_id: string | null;
+          trailer_unit: string | null;
+          truck_id: string | null;
+          truck_unit: string | null;
+          uploaded_at: string;
+          uploaded_by: string;
+          uploader_name: string | null;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "documents_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "drivers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "documents_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_driver_current_status";
+            referencedColumns: ["driver_id"];
+          },
+          {
+            foreignKeyName: "documents_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "documents_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "loads";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "documents_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_driver_current_status";
+            referencedColumns: ["active_load_id"];
+          },
+          {
+            foreignKeyName: "documents_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["active_load_id"];
+          },
+          {
+            foreignKeyName: "documents_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_loads_current";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "documents_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_loads_list";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "documents_reviewed_by_fkey";
+            columns: ["reviewed_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "documents_trailer_id_fkey";
+            columns: ["trailer_id"];
+            isOneToOne: false;
+            referencedRelation: "trailers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "documents_truck_id_fkey";
+            columns: ["truck_id"];
+            isOneToOne: false;
+            referencedRelation: "trucks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "documents_uploaded_by_fkey";
+            columns: ["uploaded_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       v_driver_current_assignment: {
         Row: {
@@ -2305,6 +2669,130 @@ export type Database = {
           },
         ];
       };
+      v_loads_list: {
+        Row: {
+          actual_delivery_at: string | null;
+          actual_pickup_at: string | null;
+          assigned_at: string | null;
+          assignment_id: string | null;
+          broker_mc: string | null;
+          broker_name: string;
+          broker_reference: string | null;
+          cancelled_reason: string | null;
+          co_driver_id: string | null;
+          co_driver_name: string | null;
+          commodity: string | null;
+          created_at: string;
+          created_by: string | null;
+          deadhead_miles: number | null;
+          delivery_address: string;
+          delivery_at: string;
+          delivery_city: string;
+          delivery_facility: string | null;
+          delivery_postal_code: string | null;
+          delivery_state: string;
+          delivery_timezone: string;
+          driver_code: string | null;
+          driver_dispatcher_id: string | null;
+          driver_id: string | null;
+          driver_name: string | null;
+          equipment_type: Database["public"]["Enums"]["trailer_type"] | null;
+          id: string;
+          is_overdue: boolean | null;
+          load_number: string;
+          miles: number | null;
+          pickup_address: string;
+          pickup_at: string;
+          pickup_city: string;
+          pickup_facility: string | null;
+          pickup_postal_code: string | null;
+          pickup_state: string;
+          pickup_timezone: string;
+          rate_cents: number;
+          rate_per_mile: number | null;
+          special_instructions: string | null;
+          status: Database["public"]["Enums"]["load_status"];
+          trailer_id: string | null;
+          trailer_unit: string | null;
+          truck_id: string | null;
+          truck_unit: string | null;
+          updated_at: string;
+          weight_lbs: number | null;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "drivers_dispatcher_id_fkey";
+            columns: ["driver_dispatcher_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "load_assignments_co_driver_id_fkey";
+            columns: ["co_driver_id"];
+            isOneToOne: false;
+            referencedRelation: "drivers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "load_assignments_co_driver_id_fkey";
+            columns: ["co_driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_driver_current_status";
+            referencedColumns: ["driver_id"];
+          },
+          {
+            foreignKeyName: "load_assignments_co_driver_id_fkey";
+            columns: ["co_driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "load_assignments_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "drivers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "load_assignments_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_driver_current_status";
+            referencedColumns: ["driver_id"];
+          },
+          {
+            foreignKeyName: "load_assignments_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "load_assignments_trailer_id_fkey";
+            columns: ["trailer_id"];
+            isOneToOne: false;
+            referencedRelation: "trailers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "load_assignments_truck_id_fkey";
+            columns: ["truck_id"];
+            isOneToOne: false;
+            referencedRelation: "trucks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "loads_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       v_recent_activity: {
         Row: {
           actor_id: string | null;
@@ -2332,10 +2820,22 @@ export type Database = {
         };
         Returns: string;
       };
+      assign_load: {
+        Args: {
+          p_co_driver_id?: string;
+          p_driver_id: string;
+          p_load_id: string;
+          p_note?: string;
+          p_trailer_id?: string;
+          p_truck_id?: string;
+        };
+        Returns: string;
+      };
       cancel_duty_correction: {
         Args: { p_id: string };
         Returns: {
           applied_event_id: string | null;
+          cancelled_at: string | null;
           driver_id: string;
           id: string;
           kind: Database["public"]["Enums"]["correction_kind"];
@@ -2361,6 +2861,14 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      change_load_status: {
+        Args: {
+          p_load_id: string;
+          p_note?: string;
+          p_status: Database["public"]["Enums"]["load_status"];
+        };
+        Returns: Database["public"]["Enums"]["load_status"];
       };
       end_driver_assignment: {
         Args: { p_assignment_id: string; p_notes?: string };
@@ -2406,6 +2914,7 @@ export type Database = {
         };
         Returns: {
           applied_event_id: string | null;
+          cancelled_at: string | null;
           driver_id: string;
           id: string;
           kind: Database["public"]["Enums"]["correction_kind"];
@@ -2432,6 +2941,8 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      sync_document_expiry_alerts: { Args: { p_min_interval_minutes?: number }; Returns: Json };
+      unassign_load: { Args: { p_load_id: string; p_note?: string }; Returns: undefined };
     };
     Enums: {
       app_role: "admin" | "dispatcher" | "safety";

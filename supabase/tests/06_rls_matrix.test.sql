@@ -67,7 +67,7 @@ end $$;
 
 -- 06_rls_matrix: the §3.2 policy matrix. SELECT visibility for every table/view per
 -- role (admin, dispatcher, safety, inactive, anon) and the important write rules.
-select plan(204);
+select plan(224);
 
 select pg_temp.mk_user('a0000000-0000-4000-8000-000000000001', 'rm.admin@tests.truckpilot.test', 'admin');
 select pg_temp.mk_user('a0000000-0000-4000-8000-000000000002', 'rm.dispatcher@tests.truckpilot.test', 'dispatcher');
@@ -99,10 +99,17 @@ values ('b0000000-0000-4000-8000-000000000001', 'Matrix Broker', '1 Test St', 'T
         '2 Test St', 'Testtown', 'TX', now() + interval '2 days', 100000);
 insert into public.load_assignments (id, load_id, driver_id)
 values ('ab000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001');
+insert into public.load_notes (load_id, author_id, body)
+values ('b0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000002', 'Matrix load note');
 insert into public.documents (id, document_type, title, storage_path, file_name, mime_type, size_bytes, driver_id, uploaded_by)
 values ('0d000000-0000-4000-8000-000000000001', 'cdl', 'Matrix CDL',
         'drivers/d0000000-0000-4000-8000-000000000001/0d000000-0000-4000-8000-000000000001/cdl.pdf', 'cdl.pdf', 'application/pdf', 1000,
         'd0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000002');
+-- Phase 4 documents: a pending upload intent is visible only to its creator (the dispatcher).
+insert into public.document_upload_intents (id, storage_path, document_type, title, file_name, mime_type, size_bytes, created_by)
+values ('1a000000-0000-4000-8000-0000000000aa',
+        'company/00000000-0000-0000-0000-000000000000/1a000000-0000-4000-8000-0000000000aa/x.pdf',
+        'other', 'Matrix intent', 'x.pdf', 'application/pdf', 100, 'a0000000-0000-4000-8000-000000000002');
 insert into public.violations (id, driver_id, rule, severity, source, occurred_at, description)
 values ('0e000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001', 'missing_log', 'low', 'manual', now() - interval '1 day', 'Matrix violation');
 insert into public.safety_reviews (id, review_type, title, driver_id, opened_by)
@@ -128,6 +135,8 @@ insert into fx values
   ('load_assignments',            $$load_id = 'b0000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('load_status_history',         $$load_id = 'b0000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('documents',                   $$id = '0d000000-0000-4000-8000-000000000001'$$, 'ads'),
+  ('document_upload_intents',     $$id = '1a000000-0000-4000-8000-0000000000aa'$$, 'd'),
+  ('v_documents_list',            $$id = '0d000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('violations',                  $$id = '0e000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('safety_reviews',              $$id = '50000000-0000-4000-8000-000000000001'$$, 'as'),
   ('safety_review_notes',         $$review_id = '50000000-0000-4000-8000-000000000001'$$, 'as'),
@@ -140,6 +149,8 @@ insert into fx values
   ('v_duty_events_history',       $$id = 'f0000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('v_driver_hos_latest',         $$driver_id = 'd0000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('v_loads_current',             $$id = 'b0000000-0000-4000-8000-000000000001'$$, 'ads'),
+  ('v_loads_list',                $$id = 'b0000000-0000-4000-8000-000000000001'$$, 'ads'),
+  ('load_notes',                  $$load_id = 'b0000000-0000-4000-8000-000000000001'$$, 'ads'),
   ('v_compliance_expirations',    $$subject_id = 'd0000000-0000-4000-8000-000000000001' and item = 'CDL'$$, 'ads'),
   ('v_recent_activity',           $$entity_id = 'f0000000-0000-4000-8000-000000000001'$$, 'ads');
 grant select on fx to public;
