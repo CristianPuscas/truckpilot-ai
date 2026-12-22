@@ -1474,3 +1474,9 @@ pgTAP tests assert that this map and the RLS matrix agree.
 - I-2: export route comment says 401 for signed-out callers; the proxy redirects (307) first.
 - I-3: revenue / driver activity inner-join the active load assignment; delivery performance left-joins. Align once delivered loads without assignments are possible.
 - I-4: CSV neutralization does not cover a leading space before `=`; consider trimming before the check.
+
+### Phase 6 verification follow-ups
+- Fixed in `20261225000900_phase6_fixes.sql`: `document_analyses` and `ai_messages` are written only by the server (service-role client after authorization / ownership checks); signed-in users have no INSERT on either, so AI suggestions and replayed conversation history can't be forged through the REST API. The assistant replays only the newest 20 complete turns (≤150k chars, never splitting a tool_use/tool_result pair), runs at most 6 tool calls per round, consumes the hourly quota only after the request is validated, and its system prompt treats all tool-result text as untrusted data.
+- Model id stays `claude-opus-5-5` as planned. The newer `claude-opus-5-6` requires 30-day data retention — owner decision before switching.
+- Safety users see load rates in the loads UI, while the AI tools hide rates from safety. Product decision pending: align the UI with the AI (hide) or let the AI show rates to safety.
+- Pending an `ANTHROPIC_API_KEY`: a live API smoke test (assistant chat, document analysis, driver summary) and the billed eval `npm run ai:eval` (scripts/ai-eval.ts). All automated tests use a mocked client.

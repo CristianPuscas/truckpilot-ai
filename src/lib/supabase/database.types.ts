@@ -3,6 +3,138 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      ai_conversations: {
+        Row: {
+          created_at: string;
+          driver_id: string | null;
+          id: string;
+          title: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          driver_id?: string | null;
+          id?: string;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          driver_id?: string | null;
+          id?: string;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ai_conversations_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "drivers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ai_conversations_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_driver_current_status";
+            referencedColumns: ["driver_id"];
+          },
+          {
+            foreignKeyName: "ai_conversations_driver_id_fkey";
+            columns: ["driver_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ai_conversations_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      ai_messages: {
+        Row: {
+          content: NonNullable<Json>;
+          conversation_id: string;
+          created_at: string;
+          id: number;
+          input_tokens: number | null;
+          model: string | null;
+          output_tokens: number | null;
+          role: string;
+          stop_reason: string | null;
+          tool_calls: Json | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          content: NonNullable<Json>;
+          conversation_id: string;
+          created_at?: string;
+          id?: never;
+          input_tokens?: number | null;
+          model?: string | null;
+          output_tokens?: number | null;
+          role: string;
+          stop_reason?: string | null;
+          tool_calls?: Json | null;
+        };
+        Update: {
+          content?: NonNullable<Json>;
+          conversation_id?: string;
+          created_at?: string;
+          id?: never;
+          input_tokens?: number | null;
+          model?: string | null;
+          output_tokens?: number | null;
+          role?: string;
+          stop_reason?: string | null;
+          tool_calls?: Json | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ai_messages_conversation_id_fkey";
+            columns: ["conversation_id"];
+            isOneToOne: false;
+            referencedRelation: "ai_conversations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      ai_request_log: {
+        Row: {
+          created_at: string;
+          id: number;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: never;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: never;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ai_request_log_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       audit_logs: {
         Row: {
           action: string;
@@ -130,6 +262,80 @@ export type Database = {
           {
             foreignKeyName: "company_settings_updated_by_fkey";
             columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      document_analyses: {
+        Row: {
+          created_at: string;
+          document_id: string;
+          document_type: Database["public"]["Enums"]["document_type"];
+          error_code: string | null;
+          error_message: string | null;
+          extracted: Json | null;
+          file_sha256: string | null;
+          id: string;
+          input_tokens: number | null;
+          model: string;
+          output_tokens: number | null;
+          requested_by: string;
+          status: Database["public"]["Enums"]["document_analysis_status"];
+          stop_reason: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          document_id: string;
+          document_type: Database["public"]["Enums"]["document_type"];
+          error_code?: string | null;
+          error_message?: string | null;
+          extracted?: Json | null;
+          file_sha256?: string | null;
+          id?: string;
+          input_tokens?: number | null;
+          model: string;
+          output_tokens?: number | null;
+          requested_by?: string;
+          status: Database["public"]["Enums"]["document_analysis_status"];
+          stop_reason?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          document_id?: string;
+          document_type?: Database["public"]["Enums"]["document_type"];
+          error_code?: string | null;
+          error_message?: string | null;
+          extracted?: Json | null;
+          file_sha256?: string | null;
+          id?: string;
+          input_tokens?: number | null;
+          model?: string;
+          output_tokens?: number | null;
+          requested_by?: string;
+          status?: Database["public"]["Enums"]["document_analysis_status"];
+          stop_reason?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "document_analyses_document_id_fkey";
+            columns: ["document_id"];
+            isOneToOne: false;
+            referencedRelation: "documents";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "document_analyses_document_id_fkey";
+            columns: ["document_id"];
+            isOneToOne: false;
+            referencedRelation: "v_documents_list";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "document_analyses_requested_by_fkey";
+            columns: ["requested_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
@@ -2848,6 +3054,7 @@ export type Database = {
       };
     };
     Functions: {
+      ai_consume_request: { Args: { p_limit?: number }; Returns: Json };
       assign_driver_equipment: {
         Args: {
           p_co_driver_id?: string;
@@ -3103,6 +3310,7 @@ export type Database = {
       approval_status: "pending" | "approved" | "rejected" | "cancelled";
       cdl_class: "A" | "B" | "C";
       correction_kind: "edit" | "insert" | "void";
+      document_analysis_status: "completed" | "refused" | "truncated" | "failed";
       document_review_status: "pending" | "approved" | "rejected";
       document_type:
         | "bol"
@@ -3294,6 +3502,7 @@ export const Constants = {
       approval_status: ["pending", "approved", "rejected", "cancelled"],
       cdl_class: ["A", "B", "C"],
       correction_kind: ["edit", "insert", "void"],
+      document_analysis_status: ["completed", "refused", "truncated", "failed"],
       document_review_status: ["pending", "approved", "rejected"],
       document_type: [
         "bol",

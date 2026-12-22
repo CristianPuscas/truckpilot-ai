@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { DriverAiSummary } from "@/components/assistant/driver-ai-summary";
 import { DocumentsTable } from "@/components/documents/documents-table";
 import { AssignmentHistory } from "@/components/drivers/assignment-history";
 import { DriverAuditHistory } from "@/components/drivers/driver-audit-history";
@@ -20,6 +21,7 @@ import { can } from "@/lib/auth/permissions";
 import { requireRole } from "@/lib/auth/session";
 import { getDriverHos } from "@/server/queries/hos";
 import { listDriverLoads } from "@/server/queries/loads";
+import { getAiStatus } from "@/server/services/ai/client";
 import {
   getAssignmentOptions,
   getComplianceContext,
@@ -45,8 +47,9 @@ export default async function DriverPage({ params, searchParams }: PageProps<"/d
   const canDelete = can(staff.role, "drivers.delete");
   const canAssign = can(staff.role, "assignments.write");
   const canAudit = can(staff.role, "audit.read");
+  const canUseAi = can(staff.role, "ai.use");
 
-  const [compliance, assignments, dispatchers, options, audit, hos, driverLoads] = await Promise.all([
+  const [compliance, assignments, dispatchers, options, audit, hos, driverLoads, aiStatus] = await Promise.all([
     getComplianceContext(),
     listDriverAssignments(driver.id),
     listDispatchers(),
@@ -54,6 +57,7 @@ export default async function DriverPage({ params, searchParams }: PageProps<"/d
     canAudit ? getDriverAuditHistory(driver.id) : Promise.resolve([] as AuditEntry[]),
     getDriverHos(driver.id),
     listDriverLoads(driver.id),
+    canUseAi ? getAiStatus().catch(() => ({ configured: false, enabled: false })) : Promise.resolve(null),
   ]);
   const now = new Date().toISOString();
   const tz = compliance.timeZone;
@@ -188,6 +192,9 @@ export default async function DriverPage({ params, searchParams }: PageProps<"/d
           )
         }
       />
+      {aiStatus ? (
+        <DriverAiSummary driverId={driver.id} driverLabel={`${driver.fullName} (${driver.driverCode})`} availability={aiStatus} />
+      ) : null}
       <DriverTabs tabs={tabs} initial={initialTab} />
     </>
   );
