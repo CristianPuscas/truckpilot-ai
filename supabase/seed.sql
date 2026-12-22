@@ -12,7 +12,7 @@
 -- When those profiles appear, the local-only trigger at the bottom of this file
 -- (schema `demo`, not exposed through the API) attaches the user-dependent demo
 -- rows: drivers.dispatcher_id, documents metadata, 1 pending + 1 approved log
--- correction, 1 safety review, and 3 notifications per demo user.
+-- correction, 1 safety review, and demo notifications (welcome; overdue delivery for dispatchers).
 -- hos_calculations stays EMPTY: the HOS engine (TypeScript, Phase 3) computes it.
 -- =============================================================================
 
@@ -539,26 +539,24 @@ begin
     end if;
   end if;
 
-  -- 6) Three notifications per demo user
+  -- 6) Demo notifications (welcome for every demo user; an overdue-delivery alert for dispatchers).
+  --    CDL / document expiry alerts are NOT seeded: the app creates real ones
+  --    (cdl_expiring / document_expiring) from the data via sync_document_expiry_alerts.
   for r in select p.id, p.role from public.profiles p
             where p.email::text like 'demo.%@truckpilot-demo.test' and p.is_active
   loop
     insert into public.notifications (recipient_id, type, severity, title, body, link_path, entity_table, entity_id, dedupe_key, created_at)
     values
       (r.id, 'system', 'info', 'Welcome to the TruckPilot AI demo',
-       'All companies, drivers, loads and documents here are fictitious demo data.', '/dashboard', null, null, 'demo:welcome', now() - interval '2 days'),
-      (r.id, 'cdl_expiring', 'warning', 'CDL expiring soon: Demo Driver Charlie',
-       'The CDL for Demo Driver Charlie (DEMO-003) expires in 12 days.', '/drivers/' || (select id from public.drivers where driver_code = 'DEMO-003'),
-       'drivers', (select id from public.drivers where driver_code = 'DEMO-003'), 'demo:cdl-charlie', now() - interval '6 hours'),
-      (r.id, case when r.role = 'dispatcher' then 'load_status' else 'document_expiring' end::public.notification_type,
-       case when r.role = 'dispatcher' then 'warning' else 'critical' end::public.notification_severity,
-       case when r.role = 'dispatcher' then 'Delivery overdue: in-transit demo load'
-            else 'Medical card expired: Demo Driver Hotel' end,
-       case when r.role = 'dispatcher' then 'A fictitious in-transit load is past its scheduled delivery time.'
-            else 'The medical card for Demo Driver Hotel (DEMO-008) expired 5 days ago.' end,
-       case when r.role = 'dispatcher' then '/loads' else '/drivers/' || (select id from public.drivers where driver_code = 'DEMO-008') end,
-       null, null, 'demo:third', now() - interval '1 hour')
+       'All companies, drivers, loads and documents here are fictitious demo data.', '/dashboard', null, null, 'demo:welcome', now() - interval '2 days')
     on conflict (recipient_id, dedupe_key) where dedupe_key is not null do nothing;
+    if r.role = 'dispatcher' then
+      insert into public.notifications (recipient_id, type, severity, title, body, link_path, entity_table, entity_id, dedupe_key, created_at)
+      values
+        (r.id, 'load_status', 'warning', 'Delivery overdue: in-transit demo load',
+         'A fictitious in-transit load is past its scheduled delivery time.', '/loads', null, null, 'demo:third', now() - interval '1 hour')
+      on conflict (recipient_id, dedupe_key) where dedupe_key is not null do nothing;
+    end if;
   end loop;
 end
 $$;
