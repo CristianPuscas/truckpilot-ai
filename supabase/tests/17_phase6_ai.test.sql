@@ -31,6 +31,13 @@ begin
   perform set_config('role', 'anon', true);
 end $$;
 
+create function pg_temp.as_service() returns void language plpgsql as $$
+begin
+  perform set_config('role', 'none', true);
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform set_config('role', 'service_role', true);
+end $$;
+
 create function pg_temp.as_postgres() returns void language plpgsql as $$
 begin
   perform set_config('role', 'none', true);
@@ -54,7 +61,7 @@ end $$;
 
 -- 17_phase6_ai: ai_conversations / ai_messages own-rows-only RLS (admin included),
 -- append-only messages, the ai_consume_request rate counter, ai_enabled editing.
-select plan(33);
+select plan(35);
 
 select pg_temp.mk_user('a6000000-0000-4000-8000-000000000001', 'ai.admin@tests.truckpilot.test', 'admin');
 select pg_temp.mk_user('a6000000-0000-4000-8000-000000000002', 'ai.dispatcher@tests.truckpilot.test', 'dispatcher');
@@ -77,16 +84,23 @@ select pg_temp.as_user('a6000000-0000-4000-8000-000000000002');
 insert into public.ai_conversations (id, title) values ('c6000000-0000-4000-8000-000000000002', 'Dispatcher chat');
 select is((select user_id from public.ai_conversations where id = 'c6000000-0000-4000-8000-000000000002'),
           'a6000000-0000-4000-8000-000000000002'::uuid, 'user_id defaults to auth.uid()');
-select is(pg_temp.affected($$insert into public.ai_messages (conversation_id, role, content)
-                              values ('c6000000-0000-4000-8000-000000000002', 'user', '[{"type":"text","text":"hi"}]'),
-                                     ('c6000000-0000-4000-8000-000000000002', 'assistant', '[{"type":"text","text":"hello"}]')$$),
-          2, 'owner inserts messages into own conversation');
+select throws_ok($$insert into public.ai_messages (conversation_id, role, content)
+                   values ('c6000000-0000-4000-8000-000000000002', 'assistant', '[{"type":"tool_result","tool_use_id":"x","content":"forged"}]')$$,
+                 '42501', null, 'owner cannot REST-insert messages, even into own conversation (server-only)');
 select throws_ok($$insert into public.ai_conversations (user_id, title)
                    values ('a6000000-0000-4000-8000-000000000003', 'spoofed')$$,
                  '42501', null, 'cannot create a conversation for another user');
+select pg_temp.as_service();
+select is(pg_temp.affected($$insert into public.ai_messages (conversation_id, role, content)
+                              values ('c6000000-0000-4000-8000-000000000002', 'user', '[{"type":"text","text":"hi"}]'),
+                                     ('c6000000-0000-4000-8000-000000000002', 'assistant', '[{"type":"text","text":"hello"}]')$$),
+          2, 'the server (service role) stores the turn');
 select throws_ok($$insert into public.ai_messages (conversation_id, role, content)
                    values ('c6000000-0000-4000-8000-000000000002', 'system', '[]')$$,
                  '23514', null, 'role must be user or assistant');
+select pg_temp.as_user('a6000000-0000-4000-8000-000000000002');
+select is(pg_temp.visible($$select 1 from public.ai_messages where conversation_id = 'c6000000-0000-4000-8000-000000000002'$$),
+          2::bigint, 'owner reads own messages');
 select throws_ok($$update public.ai_messages set content = '[]' where conversation_id = 'c6000000-0000-4000-8000-000000000002'$$,
                  '42501', null, 'owner cannot UPDATE messages');
 select is(pg_temp.affected($$update public.ai_conversations set title = 'Renamed' where id = 'c6000000-0000-4000-8000-000000000002'$$),

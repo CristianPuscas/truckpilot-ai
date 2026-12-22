@@ -66,10 +66,10 @@ end $$;
 
 
 -- 18_phase6_document_analysis: Phase 6 AI document analysis — document_analyses RLS (read like
--- documents, insert as yourself by admin/dispatcher/safety), server-set type/requester,
+-- documents; written only by the server / service role, never via REST), server-set type/requester,
 -- append-only history (no UPDATE/DELETE, also for the owner role), cascade with the document,
 -- and the documents UPDATE path used by the human "Apply" action (RLS + expiry/issue check).
-select plan(24);
+select plan(30);
 
 select pg_temp.mk_user('a6000000-0000-4000-8000-000000000001', 'da.admin@tests.truckpilot.test', 'admin');
 select pg_temp.mk_user('a6000000-0000-4000-8000-000000000002', 'da.dispatcher@tests.truckpilot.test', 'dispatcher');
@@ -93,38 +93,61 @@ values
 
 select ok((select relrowsecurity from pg_class where oid = 'public.document_analyses'::regclass), 'RLS is enabled on document_analyses');
 
--- --- insert: admin / dispatcher / safety as themselves ---------------------------------------
+-- --- REST insert is closed for every role (an analysis can't be forged) ------------------------
 select pg_temp.as_user('a6000000-0000-4000-8000-000000000001');
+select throws_ok($$insert into public.document_analyses (document_id, document_type, status, model, extracted)
+                   values ('0d600000-0000-4000-8000-000000000061', 'cdl', 'completed', 'claude-opus-5-5',
+                           '{"kind":"cdl","fields":{"expiration_date":"2099-01-01"},"summary":null,"issues":[]}')$$,
+                 '42501', null, 'admin cannot REST-insert (forge) an analysis');
+select pg_temp.as_user('a6000000-0000-4000-8000-000000000002');
+select throws_ok($$insert into public.document_analyses (document_id, document_type, status, model, extracted)
+                   values ('0d600000-0000-4000-8000-000000000061', 'cdl', 'completed', 'claude-opus-5-5',
+                           '{"kind":"cdl","fields":{"expiration_date":"2099-01-01"},"summary":null,"issues":[]}')$$,
+                 '42501', null, 'dispatcher cannot REST-insert (forge) an analysis');
+select pg_temp.as_user('a6000000-0000-4000-8000-000000000003');
+select throws_ok($$insert into public.document_analyses (document_id, document_type, status, model, error_code)
+                   values ('0d600000-0000-4000-8000-000000000061', 'cdl', 'failed', 'claude-opus-5-5', 'UPSTREAM')$$,
+                 '42501', null, 'safety cannot REST-insert an analysis');
+select pg_temp.as_user('a6000000-0000-4000-8000-000000000004');
+select throws_ok($$insert into public.document_analyses (document_id, document_type, status, model)
+                   values ('0d600000-0000-4000-8000-000000000061', 'cdl', 'failed', 'claude-opus-5-5')$$,
+                 '42501', null, 'an inactive user cannot insert an analysis');
+select ok(not has_table_privilege('authenticated', 'public.document_analyses', 'insert'), 'no INSERT grant for authenticated');
+
+-- --- the server path (service role, after the model call) ----------------------------------------
+select pg_temp.as_service();
 select lives_ok($$insert into public.document_analyses (id, document_id, document_type, status, model, extracted, requested_by)
                   values ('0a600000-0000-4000-8000-000000000001', '0d600000-0000-4000-8000-000000000061', 'other', 'completed',
                           'claude-opus-5-5', '{"kind":"cdl","fields":{"expiration_date":"2028-01-01"},"summary":null,"issues":[]}',
+                          'a6000000-0000-4000-8000-000000000001')$$,
+                'the server records an analysis for the admin');
+select lives_ok($$insert into public.document_analyses (document_id, document_type, status, model, error_code, requested_by)
+                  values ('0d600000-0000-4000-8000-000000000062', 'insurance', 'refused', 'claude-opus-5-5', 'REFUSAL',
+                          'a6000000-0000-4000-8000-000000000002')$$,
+                'the server records a dispatcher''s analysis');
+select lives_ok($$insert into public.document_analyses (document_id, document_type, status, model, error_code, requested_by)
+                  values ('0d600000-0000-4000-8000-000000000061', 'cdl', 'failed', 'claude-opus-5-5', 'UPSTREAM',
                           'a6000000-0000-4000-8000-000000000003')$$,
-                'admin records an analysis');
+                'the server records a safety user''s analysis');
+select throws_ok($$insert into public.document_analyses (document_id, document_type, status, model, requested_by)
+                   values ('0d600000-0000-4000-8000-000000000061', 'cdl', 'completed', 'claude-opus-5-5', 'a6000000-0000-4000-8000-000000000001')$$,
+                 '23514', null, 'a completed analysis needs extracted data');
+select throws_ok($$insert into public.document_analyses (document_id, document_type, status, model, requested_by)
+                   values ('0d600000-0000-4000-8000-000000000999', 'cdl', 'failed', 'claude-opus-5-5', 'a6000000-0000-4000-8000-000000000001')$$,
+                 'P0002', null, 'an analysis needs an existing document');
+select throws_ok($$insert into public.document_analyses (document_id, document_type, status, model, requested_by)
+                   values ('0d600000-0000-4000-8000-000000000061', 'cdl', 'failed', 'claude-opus-5-5', 'a6000000-0000-4000-8000-000000000004')$$,
+                 '42501', null, 'the requester must be active staff with AI access');
+select throws_ok($$insert into public.document_analyses (document_id, document_type, status, model)
+                   values ('0d600000-0000-4000-8000-000000000061', 'cdl', 'failed', 'claude-opus-5-5')$$,
+                 '42501', null, 'the server must name the requester');
 select pg_temp.as_postgres();
 select is((select document_type::text from public.document_analyses where id = '0a600000-0000-4000-8000-000000000001'),
           'cdl', 'document_type is copied from the document (client value ignored)');
 select is((select requested_by from public.document_analyses where id = '0a600000-0000-4000-8000-000000000001'),
-          'a6000000-0000-4000-8000-000000000001'::uuid, 'requested_by is forced to the caller');
-
-select pg_temp.as_user('a6000000-0000-4000-8000-000000000002');
-select lives_ok($$insert into public.document_analyses (document_id, document_type, status, model, error_code)
-                  values ('0d600000-0000-4000-8000-000000000062', 'insurance', 'refused', 'claude-opus-5-5', 'REFUSAL')$$,
-                'dispatcher records an analysis (also of a document they did not upload)');
-select pg_temp.as_user('a6000000-0000-4000-8000-000000000003');
-select lives_ok($$insert into public.document_analyses (document_id, document_type, status, model, error_code)
-                  values ('0d600000-0000-4000-8000-000000000061', 'cdl', 'failed', 'claude-opus-5-5', 'UPSTREAM')$$,
-                'safety records an analysis');
-select throws_ok($$insert into public.document_analyses (document_id, document_type, status, model)
-                   values ('0d600000-0000-4000-8000-000000000061', 'cdl', 'completed', 'claude-opus-5-5')$$,
-                 '23514', null, 'a completed analysis needs extracted data');
-select throws_ok($$insert into public.document_analyses (document_id, document_type, status, model)
-                   values ('0d600000-0000-4000-8000-000000000999', 'cdl', 'failed', 'claude-opus-5-5')$$,
-                 'P0002', null, 'an analysis needs an existing document');
+          'a6000000-0000-4000-8000-000000000001'::uuid, 'requested_by is the authorized caller');
 
 select pg_temp.as_user('a6000000-0000-4000-8000-000000000004');
-select throws_ok($$insert into public.document_analyses (document_id, document_type, status, model)
-                   values ('0d600000-0000-4000-8000-000000000061', 'cdl', 'failed', 'claude-opus-5-5')$$,
-                 '42501', null, 'an inactive user cannot record an analysis');
 select is(pg_temp.visible('select 1 from public.document_analyses'), 0::bigint, 'an inactive user sees no analyses');
 
 select pg_temp.as_anon();

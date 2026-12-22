@@ -64,14 +64,14 @@ beforeEach(() => {
 
 describe("analyzeDocument (mocked Anthropic client)", () => {
   it("without an API key returns NOT_CONFIGURED and records nothing", async () => {
-    const r = await analyzeDocument({ supabase: supabase(), userId: USER, documentId: DOC, client: null });
+    const r = await analyzeDocument({ writer: db.client as never, supabase: supabase(), userId: USER, documentId: DOC, client: null });
     expect(r).toMatchObject({ ok: false, code: "NOT_CONFIGURED" });
     expect(db.tables.document_analyses).toHaveLength(0);
   });
 
   it("sends the PDF as a base64 document block with a structured-output schema and stores the result", async () => {
     const { client, parse } = mockClient(() => ({ stop_reason: "end_turn", parsed_output: cdlOutput, usage: { input_tokens: 900, output_tokens: 80 } }));
-    const r = await analyzeDocument({ supabase: supabase(), userId: USER, documentId: DOC, client });
+    const r = await analyzeDocument({ writer: db.client as never, supabase: supabase(), userId: USER, documentId: DOC, client });
     expect(r.ok).toBe(true);
     expect(downloaded).toEqual([`documents/drivers/d/${DOC}/cdl.pdf`]);
 
@@ -93,16 +93,26 @@ describe("analyzeDocument (mocked Anthropic client)", () => {
     expect(db.tables.documents![0]).toEqual(docRow());
   });
 
+  it("records the analysis with the service-role writer only (never the caller's session)", async () => {
+    const writerDb = createFakeDb({ document_analyses: [] });
+    const { client } = mockClient(() => ({ stop_reason: "end_turn", parsed_output: cdlOutput }));
+    const r = await analyzeDocument({ writer: writerDb.client as never, supabase: supabase(), userId: USER, documentId: DOC, client });
+    expect(r.ok).toBe(true);
+    expect(db.tables.document_analyses).toHaveLength(0);
+    expect(writerDb.tables.document_analyses).toHaveLength(1);
+    expect(writerDb.tables.document_analyses![0]).toMatchObject({ document_id: DOC, requested_by: USER, status: "completed" });
+  });
+
   it("sends images as image blocks and refuses images over 5 MB without calling the API", async () => {
     db.tables.documents = [docRow({ mime_type: "image/png", document_type: "insurance" })];
     const { client, parse } = mockClient(() => ({
       stop_reason: "end_turn",
       parsed_output: { insurer: "Sample (Demo)", policy_number: "P1", effective_date: "2026-01-01", expiry_date: "2027-01-01", summary: null },
     }));
-    expect((await analyzeDocument({ supabase: supabase(), userId: USER, documentId: DOC, client })).ok).toBe(true);
+    expect((await analyzeDocument({ writer: db.client as never, supabase: supabase(), userId: USER, documentId: DOC, client })).ok).toBe(true);
     expect((parse.mock.calls[0]![0] as any).messages[0].content[0].type).toBe("image"); // eslint-disable-line @typescript-eslint/no-explicit-any
 
-    const big = await analyzeDocument({ supabase: supabase(new Uint8Array(5 * 1024 * 1024 + 1)), userId: USER, documentId: DOC, client });
+    const big = await analyzeDocument({ writer: db.client as never, supabase: supabase(new Uint8Array(5 * 1024 * 1024 + 1)), userId: USER, documentId: DOC, client });
     expect(big).toMatchObject({ ok: false, code: "FILE_TOO_LARGE" });
     expect(parse).toHaveBeenCalledTimes(1);
   });
@@ -113,14 +123,14 @@ describe("analyzeDocument (mocked Anthropic client)", () => {
     ["schema_enforcement_failed", "failed", "INVALID_OUTPUT"],
   ])("stop_reason %s is recorded as %s and no output is used", async (stop, status, code) => {
     const { client } = mockClient(() => ({ stop_reason: stop, parsed_output: cdlOutput }));
-    const r = await analyzeDocument({ supabase: supabase(), userId: USER, documentId: DOC, client });
+    const r = await analyzeDocument({ writer: db.client as never, supabase: supabase(), userId: USER, documentId: DOC, client });
     expect(r).toMatchObject({ ok: false, code });
     expect(db.tables.document_analyses![0]).toMatchObject({ status, extracted: null, error_code: code });
   });
 
   it("a wrong-shaped output is recorded as failed (INVALID_OUTPUT)", async () => {
     const { client } = mockClient(() => ({ stop_reason: "end_turn", parsed_output: { holder_name: 7 } }));
-    const r = await analyzeDocument({ supabase: supabase(), userId: USER, documentId: DOC, client });
+    const r = await analyzeDocument({ writer: db.client as never, supabase: supabase(), userId: USER, documentId: DOC, client });
     expect(r).toMatchObject({ ok: false, code: "INVALID_OUTPUT" });
     expect(db.tables.document_analyses![0]).toMatchObject({ status: "failed" });
   });
@@ -130,7 +140,7 @@ describe("analyzeDocument (mocked Anthropic client)", () => {
     const upstream = mockClient(() => {
       throw new Anthropic.InternalServerError(500, { type: "error" }, "boom", headers);
     });
-    expect(await analyzeDocument({ supabase: supabase(), userId: USER, documentId: DOC, client: upstream.client })).toMatchObject({
+    expect(await analyzeDocument({ writer: db.client as never, supabase: supabase(), userId: USER, documentId: DOC, client: upstream.client })).toMatchObject({
       ok: false,
       code: "UPSTREAM",
     });
@@ -139,7 +149,7 @@ describe("analyzeDocument (mocked Anthropic client)", () => {
     const auth = mockClient(() => {
       throw new Anthropic.AuthenticationError(401, { type: "error" }, "bad key", headers);
     });
-    expect(await analyzeDocument({ supabase: supabase(), userId: USER, documentId: DOC, client: auth.client })).toMatchObject({
+    expect(await analyzeDocument({ writer: db.client as never, supabase: supabase(), userId: USER, documentId: DOC, client: auth.client })).toMatchObject({
       ok: false,
       code: "NOT_CONFIGURED",
     });
@@ -150,17 +160,17 @@ describe("analyzeDocument (mocked Anthropic client)", () => {
     const now = new Date().toISOString();
     db.tables.document_analyses = Array.from({ length: 20 }, (_, i) => ({ id: `x${i}`, requested_by: USER, created_at: now }));
     const { client, parse } = mockClient(() => ({ stop_reason: "end_turn", parsed_output: cdlOutput }));
-    expect(await analyzeDocument({ supabase: supabase(), userId: USER, documentId: DOC, client })).toMatchObject({ ok: false, code: "RATE_LIMITED" });
+    expect(await analyzeDocument({ writer: db.client as never, supabase: supabase(), userId: USER, documentId: DOC, client })).toMatchObject({ ok: false, code: "RATE_LIMITED" });
     expect(parse).not.toHaveBeenCalled();
   });
 
   it("missing document / missing file", async () => {
     const { client } = mockClient(() => ({ stop_reason: "end_turn", parsed_output: cdlOutput }));
-    expect(await analyzeDocument({ supabase: supabase(), userId: USER, documentId: "0d000000-0000-4000-8000-000000000999", client })).toMatchObject({
+    expect(await analyzeDocument({ writer: db.client as never, supabase: supabase(), userId: USER, documentId: "0d000000-0000-4000-8000-000000000999", client })).toMatchObject({
       ok: false,
       code: "NOT_FOUND",
     });
-    expect(await analyzeDocument({ supabase: supabase(null), userId: USER, documentId: DOC, client })).toMatchObject({ ok: false, code: "FILE_MISSING" });
+    expect(await analyzeDocument({ writer: db.client as never, supabase: supabase(null), userId: USER, documentId: DOC, client })).toMatchObject({ ok: false, code: "FILE_MISSING" });
   });
 
   it("helpers", () => {

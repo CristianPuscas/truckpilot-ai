@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { logAuditEvent } from "@/lib/auth/audit";
 import type { StaffSession } from "@/lib/auth/types";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database, Json } from "@/lib/supabase/database.types";
 
 import {
@@ -33,15 +34,28 @@ import {
  * docs/PHASE6_WORK_SPLIT.md). A manual Messages-API tool loop hosted by us so every
  * tool runs inside this server with the user's RLS-scoped session:
  *
- *   configured? → ai_enabled? → rate limit (30/user/hour, DB) → conversation (own rows)
- *   → model ⇄ read-only tools (max 8 tool rounds, then one final answer without tools)
- *   → persist the whole turn (append-only) → audit `ai.query` (tool names only).
+ *   configured? → ai_enabled? → conversation (own rows, RLS) + driver check
+ *   → rate limit (30/user/hour, DB; consumed only for a valid request)
+ *   → model ⇄ read-only tools (max 8 tool rounds of at most 6 calls, then one final
+ *     answer without tools) → persist the whole turn → audit `ai.query` (tool names only).
+ *
+ * Messages are written only by this server (service-role writer, after the caller's
+ * ownership of the conversation was checked with their own session): signed-in users
+ * cannot insert ai_messages through the REST API, so replayed history (newest turns
+ * only, size-capped) is always what the model and the tools produced.
  *
  * Tools run only when stop_reason is `tool_use`; refusal / max_tokens never run the
  * turn's tool calls. A failed turn is stored for the UI but never replayed to the model.
  */
 
 export const MAX_TOOL_ITERATIONS = 8;
+/** Tool calls executed per model response; extra calls get an is_error result. */
+export const MAX_TOOL_CALLS_PER_ROUND = 6;
+/** Replayed history: newest complete turns only, capped by count and serialized size. */
+export const MAX_HISTORY_TURNS = 20;
+export const MAX_HISTORY_CHARS = 150_000;
+/** Rows read to rebuild the history (newest first). */
+const HISTORY_ROW_LIMIT = 300;
 export const MAX_MESSAGE_CHARS = 4000;
 /** Consecutive retries when the stream fails before an API response (e.g. unparseable tool input). */
 const MAX_STREAM_RETRIES = 2;
@@ -63,6 +77,11 @@ export type RunAssistantTurnOptions = {
   client?: AssistantModelClient;
   onEvent: (event: AssistantEvent) => void;
   signal?: AbortSignal;
+  /**
+   * Writes ai_messages (users have no INSERT on it). Defaults to the service-role client;
+   * used only after the caller's conversation ownership was checked with `supabase`.
+   */
+  writer?: SupabaseClient<Database>;
   /** Injected tool data source (tests); defaults to the existing query functions. */
   tools?: ToolDataSource;
   /** Overrides for tests. */
@@ -142,15 +161,6 @@ export async function runAssistantTurn(opts: RunAssistantTurnOptions): Promise<A
   if (settings.data && settings.data.ai_enabled === false) return fail("DISABLED");
   const companyTimezone = settings.data?.home_terminal_timezone || "America/Chicago";
 
-  let rate: RateLimitResult;
-  try {
-    rate = await (opts.rateLimit ?? consumeAiRequest)(supabase);
-  } catch (err) {
-    console.error("[ai] rate limit check failed", err);
-    return fail("UPSTREAM", "Could not check the request limit. Try again.");
-  }
-  if (!rate.allowed) return fail("RATE_LIMITED");
-
   // --- conversation (own rows only, RLS) and driver context ---------------------
   let driverIdForContext = input.driverId ?? null;
   if (input.conversationId) {
@@ -171,6 +181,17 @@ export async function runAssistantTurn(opts: RunAssistantTurnOptions): Promise<A
     else if (input.driverId) return fail("INVALID_REQUEST", "That driver was not found.");
   }
 
+  // The quota is consumed only once the request is known to be valid (own conversation,
+  // visible driver), so a bad request never burns one of the user's hourly requests.
+  let rate: RateLimitResult;
+  try {
+    rate = await (opts.rateLimit ?? consumeAiRequest)(supabase);
+  } catch (err) {
+    console.error("[ai] rate limit check failed", err);
+    return fail("UPSTREAM", "Could not check the request limit. Try again.");
+  }
+  if (!rate.allowed) return fail("RATE_LIMITED");
+
   if (!conversationId) {
     const created = await supabase
       .from("ai_conversations")
@@ -184,17 +205,15 @@ export async function runAssistantTurn(opts: RunAssistantTurnOptions): Promise<A
   }
   onEvent({ type: "conversation", id: conversationId });
 
-  // --- history (failed turns are never replayed) -------------------------------
+  // --- history: newest complete turns (failed turns are never replayed) ------------
   const history = await supabase
     .from("ai_messages")
-    .select("role, content, stop_reason")
+    .select("id, role, content, stop_reason")
     .eq("conversation_id", conversationId)
-    .order("id", { ascending: true })
-    .limit(400);
+    .order("id", { ascending: false })
+    .limit(HISTORY_ROW_LIMIT);
   if (history.error) return fail("UPSTREAM", "Could not load the conversation.");
-  const messages: Anthropic.Beta.BetaMessageParam[] = (history.data ?? [])
-    .filter((r) => !(r.stop_reason ?? "").startsWith("error:"))
-    .map((r) => ({ role: r.role as "user" | "assistant", content: r.content as unknown as Anthropic.Beta.BetaContentBlockParam[] }));
+  const messages: Anthropic.Beta.BetaMessageParam[] = buildReplayHistory((history.data ?? []) as HistoryRow[]);
 
   const userContent: Anthropic.Beta.BetaContentBlockParam[] = [
     { type: "text", text: buildRequestContext({ staff, nowMs: now(), companyTimezone, driver }) },
@@ -212,6 +231,7 @@ export async function runAssistantTurn(opts: RunAssistantTurnOptions): Promise<A
     return fail(c.code, c.message);
   }
   const data = opts.tools ?? createDefaultToolDataSource();
+  const writer = () => opts.writer ?? createAdminClient();
   const system = systemBlocks();
   let toolRounds = 0;
   let finalOnly = false;
@@ -300,24 +320,36 @@ export async function runAssistantTurn(opts: RunAssistantTurnOptions): Promise<A
         break;
       }
       let results: ToolExecution[];
+      const limitResult = (name: string, message: string, error: string): ToolExecution => ({
+        ok: false as const,
+        name,
+        label: "Tool limit reached",
+        errorKind: "failed" as const,
+        durationMs: 0,
+        content: JSON.stringify({ error, message }),
+      });
       if (toolRounds >= MAX_TOOL_ITERATIONS) {
         // Iteration cap: run nothing more; ask for a final answer from the data gathered.
         finalOnly = true;
-        results = calls.map((c) => ({
-          ok: false as const,
-          name: c.name,
-          label: "Tool limit reached",
-          errorKind: "failed" as const,
-          durationMs: 0,
-          content: JSON.stringify({
-            error: "TOOL_LIMIT_REACHED",
-            message: `The limit of ${MAX_TOOL_ITERATIONS} tool rounds was reached. Answer now from the tool results you already have, and say what you could not check.`,
-          }),
-        }));
+        results = calls.map((c) =>
+          limitResult(
+            c.name,
+            `The limit of ${MAX_TOOL_ITERATIONS} tool rounds was reached. Answer now from the tool results you already have, and say what you could not check.`,
+            "TOOL_LIMIT_REACHED",
+          ),
+        );
       } else {
         toolRounds++;
-        results = await Promise.all(
-          calls.map(async (c) => {
+        const runnable = calls.slice(0, MAX_TOOL_CALLS_PER_ROUND);
+        const skipped = calls.slice(MAX_TOOL_CALLS_PER_ROUND).map((c) =>
+          limitResult(
+            c.name,
+            `Only ${MAX_TOOL_CALLS_PER_ROUND} tool calls run per step; this call was skipped. Request it again in a later step if you still need it.`,
+            "TOOL_CALL_LIMIT",
+          ),
+        );
+        const executed = await Promise.all(
+          runnable.map(async (c) => {
             onEvent({ type: "tool", name: c.name, label: toolStartLabel(c.name), status: "start" });
             const r = await executeTool(c.name, c.input, { staff, data });
             toolNames.push(c.name);
@@ -325,6 +357,7 @@ export async function runAssistantTurn(opts: RunAssistantTurnOptions): Promise<A
             return r;
           }),
         );
+        results = [...executed, ...skipped];
       }
       assistantRow.tool_calls = calls.map((c, i) => ({
         name: c.name,
@@ -369,18 +402,69 @@ export async function runAssistantTurn(opts: RunAssistantTurnOptions): Promise<A
         stop_reason: `error:${failure.code}`,
       },
     ];
-    await persist(supabase, conversationId, rows);
+    await persist(writer(), conversationId, rows);
     if (modelCalls > 0) await auditQuery(`error:${failure.code}`);
     onEvent({ type: "error", code: failure.code, message: failure.message });
     return { ok: false, conversationId, messageId: null, stopReason: null, text: partial, toolNames, error: failure };
   }
 
-  const ids = await persist(supabase, conversationId, turn);
+  const ids = await persist(writer(), conversationId, turn);
   const messageId = ids.at(-1) ?? null;
   const stopReason = last?.stop_reason ?? "end_turn";
   await auditQuery(stopReason);
   onEvent({ type: "done", messageId, stopReason });
   return { ok: true, conversationId, messageId, stopReason, text: last ? textOf(last.content) : "", toolNames };
+}
+
+type HistoryRow = { id: number | string; role: string; content: unknown; stop_reason: string | null };
+
+function hasBlock(r: HistoryRow, type: string): boolean {
+  return Array.isArray(r.content) && r.content.some((b) => (b as { type?: unknown } | null)?.type === type);
+}
+const isToolResultRow = (r: HistoryRow) => hasBlock(r, "tool_result");
+
+/**
+ * Rebuilds the replayed history from the newest rows (newest first in, as queried;
+ * chronological out).
+ * Rows are grouped into turns at user-question boundaries (a user row that is not a
+ * tool_result row), so a tool_use/tool_result pair is never split. A partial oldest turn
+ * (cut by the row limit) and every turn with a failed (`error:`) row are dropped. Only
+ * the newest MAX_HISTORY_TURNS turns are kept, and older turns are dropped until the
+ * serialized size is at most MAX_HISTORY_CHARS.
+ */
+export function buildReplayHistory(
+  rows: HistoryRow[],
+  limits: { maxTurns?: number; maxChars?: number } = {},
+): Anthropic.Beta.BetaMessageParam[] {
+  const maxTurns = limits.maxTurns ?? MAX_HISTORY_TURNS;
+  const maxChars = limits.maxChars ?? MAX_HISTORY_CHARS;
+  const ordered = [...rows].reverse();
+
+  const turns: HistoryRow[][] = [];
+  for (const r of ordered) {
+    const startsTurn = r.role === "user" && !isToolResultRow(r);
+    if (startsTurn) turns.push([r]);
+    else if (turns.length > 0) turns.at(-1)!.push(r);
+    // Rows before the first turn start belong to a turn cut by the row limit: dropped.
+  }
+
+  const complete = turns.filter(
+    (t) => !t.some((r) => (r.stop_reason ?? "").startsWith("error:")) && t.at(-1)!.role === "assistant" && !hasBlock(t.at(-1)!, "tool_use"),
+  );
+
+  const kept: HistoryRow[][] = [];
+  let size = 0;
+  for (let i = complete.length - 1; i >= 0 && kept.length < maxTurns; i--) {
+    const t = complete[i]!;
+    const tSize = t.reduce((n, r) => n + JSON.stringify(r.content ?? null).length, 0);
+    if (size + tSize > maxChars) break;
+    size += tSize;
+    kept.unshift(t);
+  }
+  return kept.flat().map((r) => ({
+    role: r.role === "assistant" ? "assistant" : "user",
+    content: r.content as Anthropic.Beta.BetaContentBlockParam[],
+  }));
 }
 
 /** Inserts the turn's rows in order (one statement); returns their ids. Never throws. */

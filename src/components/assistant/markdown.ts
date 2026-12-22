@@ -26,11 +26,30 @@ export type Block =
   | { type: "table"; header: Inline[][]; rows: Inline[][][]; align: ("left" | "right" | "center" | null)[] }
   | { type: "hr" };
 
+function hasControlChar(s: string): boolean {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 0x20 || c === 0x7f) return true;
+  }
+  return false;
+}
+
 /** Returns the URL when it is safe to render as a link, otherwise null. */
 export function safeHref(raw: string): string | null {
   const href = raw.trim();
-  if (!href || /[\s<>"']/.test(href)) return null;
-  if (href.startsWith("/") && !href.startsWith("//")) return href;
+  // Backslashes are normalized to "/" by browsers (/\host and \\host go off-origin):
+  // never allowed. Control characters are rejected too.
+  if (!href || /[\s<>"'\\]/.test(href) || hasControlChar(href)) return null;
+  if (href.startsWith("/")) {
+    if (href.startsWith("//")) return null;
+    // Same-origin only: resolve against a placeholder origin and confirm it stays there.
+    try {
+      const base = "https://same-origin.invalid";
+      return new URL(href, base).origin === base ? href : null;
+    } catch {
+      return null;
+    }
+  }
   try {
     const url = new URL(href);
     return url.protocol === "http:" || url.protocol === "https:" || url.protocol === "mailto:" ? url.href : null;

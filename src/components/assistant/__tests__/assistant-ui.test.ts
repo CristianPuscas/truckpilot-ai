@@ -111,6 +111,11 @@ describe("safe markdown", () => {
     expect(safeHref("javascript:alert(1)")).toBeNull();
     expect(safeHref("data:text/html,x")).toBeNull();
     expect(safeHref("//evil.example")).toBeNull();
+    expect(safeHref("/\\evil.example")).toBeNull();
+    expect(safeHref("\\\\evil.example")).toBeNull();
+    expect(safeHref("/drivers\\x")).toBeNull();
+    expect(safeHref("https://example.com\\@evil.example")).toBeNull();
+    expect(safeHref("/a\u0000b")).toBeNull();
     expect(safeHref("/drivers/abc")).toBe("/drivers/abc");
     expect(safeHref("https://example.com/a")).toBe("https://example.com/a");
     const html = renderToStaticMarkup(createElement(MarkdownView, { text: "[click](javascript:alert(1)) [ok](/loads)" }));

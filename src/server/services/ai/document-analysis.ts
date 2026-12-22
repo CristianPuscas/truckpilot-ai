@@ -3,6 +3,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 
+import { createAdminClient, type AdminSupabaseClient } from "@/lib/supabase/admin";
 import type { ServerSupabaseClient } from "@/lib/supabase/server";
 import {
   API_SCHEMAS,
@@ -25,6 +26,12 @@ import { DOCUMENTS_BUCKET } from "@/server/services/document-storage";
  * 3. Checks `stop_reason` (refusal / max_tokens / schema_enforcement_failed) before
  *    using the output, normalizes it with the app's own rules and inserts ONE
  *    append-only `document_analyses` row per attempt (also for failures).
+ *
+ * Rows are written ONLY here, with the service-role client (`writer`), after the model
+ * call: signed-in users have no INSERT on document_analyses (migration
+ * 20261225000900), so an analysis can't be forged through the REST API. The caller
+ * must already be authorized for `ai.use` (the action does it); `requested_by` is the
+ * caller and the database re-checks that the requester is active staff with AI access.
  *
  * The result is a suggestion: nothing here writes to `documents`. Applying a value
  * is a separate human action (src/server/actions/document-analysis.ts).
@@ -184,6 +191,8 @@ export async function analyzeDocument(opts: {
   userId: string;
   documentId: string;
   client: Anthropic | null;
+  /** Service-role writer for document_analyses (tests inject a fake). */
+  writer?: AdminSupabaseClient;
 }): Promise<AnalyzeOutcome> {
   const { supabase, userId, documentId, client } = opts;
   if (!client) {
@@ -260,7 +269,8 @@ export async function analyzeDocument(opts: {
     record = { status: "failed", stop_reason: null, extracted: null, error_code: code, error_message: message, input_tokens: null, output_tokens: null };
   }
 
-  const { data: inserted, error: insertError } = await supabase
+  const writer = opts.writer ?? createAdminClient();
+  const { data: inserted, error: insertError } = await writer
     .from("document_analyses")
     .insert({ ...base, ...record, extracted: record.extracted as never })
     .select(ANALYSIS_COLUMNS)
