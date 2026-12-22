@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Controller, useForm, type Control, type Resolver, type UseFormSetValue } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -86,9 +87,16 @@ export function LoadFormDialog({ load, homeTimezone, planningSpeedMph, open, onO
     toast.success(`Load ${created.loadNumber} was created`, {
       action: { label: "View", onClick: () => router.push(`/loads/${created.id}`) },
     });
-    onOpenChange(false);
-    if (openAfterCreate) router.push(`/loads/${created.id}`);
-    else router.refresh();
+    if (openAfterCreate) {
+      // Commit the close (and the content unmount) while this route is still visible:
+      // after router.push the route is kept hidden and its pending updates wait, which would
+      // leave this dialog's #load-* ids in the DOM next to the detail page's edit dialog.
+      flushSync(() => onOpenChange(false));
+      router.push(`/loads/${created.id}`);
+    } else {
+      onOpenChange(false);
+      router.refresh();
+    }
   }
 
   return (
@@ -100,7 +108,12 @@ export function LoadFormDialog({ load, homeTimezone, planningSpeedMph, open, onO
       }}
     >
       {trigger ? <DialogTrigger asChild>{trigger}</DialogTrigger> : null}
-      <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-3xl" data-testid="load-form-dialog">
+      {/* No exit animation: the content (and its fixed field ids) unmounts the moment the
+          dialog closes instead of waiting for an animation end that a hidden route never runs. */}
+      <DialogContent
+        className="max-h-[92svh] overflow-y-auto sm:max-w-3xl data-closed:animate-none!"
+        data-testid="load-form-dialog"
+      >
         <DialogHeader>
           <DialogTitle>{isEdit ? `Edit load ${load?.loadNumber}` : "New load"}</DialogTitle>
           <DialogDescription>

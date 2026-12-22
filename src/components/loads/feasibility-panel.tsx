@@ -78,8 +78,12 @@ export function FeasibilityPanel({
               {r.shiftsNeeded && r.shiftsNeeded > 1 ? ` · about ${r.shiftsNeeded} driving shifts` : ""}.
             </p>
             <p>
-              Available now <strong>{formatDuration(r.availableNowMin ?? 0)}</strong> (before the 30-min break{" "}
-              {formatDuration(r.availableBeforeBreakNowMin ?? 0)}) · cycle left {formatDuration(r.cycleRemainingNowMin ?? 0)}.
+              {/* Same figures and wording as the /hos "Drivable now" card. */}
+              Drivable now <strong>{formatDuration(r.availableBeforeBreakNowMin ?? 0)}</strong>
+              {(r.availableNowMin ?? 0) > (r.availableBeforeBreakNowMin ?? 0)
+                ? ` (${formatDuration(r.availableNowMin ?? 0)} in total with a 30-minute break)`
+                : ""}{" "}
+              · cycle left {formatDuration(r.cycleRemainingNowMin ?? 0)}.
             </p>
             {!compact ? (
               <p>

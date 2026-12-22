@@ -151,7 +151,7 @@ export function HosAlerts({
           icon={FileWarning}
           label="Expiring or expired items"
           value={queue.expiringItems}
-          href={s(queue.canOpenSafety ? "/safety?view=expirations" : "/documents?expiry=expiring,expired")}
+          href={s("/documents/expirations")}
         />
       </div>
     </div>

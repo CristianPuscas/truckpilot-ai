@@ -230,7 +230,7 @@ select pg_temp.as_user('a0000000-0000-4000-8000-000000000002');
 select is(pg_temp.affected($$update public.driver_assignments set effective_to = now() where driver_id = 'd0000000-0000-4000-8000-000000000001'$$), 1,
           'dispatcher can close an assignment');
 
--- loads: insert/update A,D; delete A only while available/cancelled
+-- loads: insert/update A,D; never deleted (DELETE revoked: cancel instead)
 select pg_temp.as_user('a0000000-0000-4000-8000-000000000003');
 select throws_ok($$insert into public.loads (broker_name, pickup_address, pickup_city, pickup_state, pickup_at, delivery_address, delivery_city, delivery_state, delivery_at, rate_cents)
                    values ('B', 'a', 'b', 'TX', now() + interval '1 day', 'c', 'd', 'TX', now() + interval '2 days', 1)$$, '42501', null, 'safety cannot create loads');
@@ -239,21 +239,25 @@ select throws_ok($$insert into public.load_assignments (load_id, driver_id) valu
                  '42501', null, 'safety cannot assign loads');
 select pg_temp.as_user('a0000000-0000-4000-8000-000000000002');
 select is(pg_temp.affected($$update public.loads set status = 'assigned' where id = 'b0000000-0000-4000-8000-000000000001'$$), 1, 'dispatcher can move a load to assigned');
-select is(pg_temp.affected($$delete from public.loads where id = 'b0000000-0000-4000-8000-000000000001'$$), 0, 'dispatcher cannot delete loads');
+select throws_ok($$delete from public.loads where id = 'b0000000-0000-4000-8000-000000000001'$$, '42501', null, 'dispatcher cannot delete loads');
 select is(pg_temp.affected($$delete from public.load_assignments where load_id = 'b0000000-0000-4000-8000-000000000001'$$), 0, 'load assignments cannot be deleted');
 select throws_ok($$insert into public.load_status_history (load_id, to_status) values ('b0000000-0000-4000-8000-000000000001', 'delivered')$$,
                  '42501', null, 'load_status_history cannot be written directly');
 select pg_temp.as_user('a0000000-0000-4000-8000-000000000001');
-select is(pg_temp.affected($$delete from public.loads where id = 'b0000000-0000-4000-8000-000000000001'$$), 0, 'admin cannot delete an assigned load');
+select throws_ok($$delete from public.loads where id = 'b0000000-0000-4000-8000-000000000001'$$, '42501', null, 'admin cannot delete loads');
 
 -- documents
 select pg_temp.as_user('a0000000-0000-4000-8000-000000000003');
 select throws_ok($$insert into public.documents (document_type, title, storage_path, file_name, mime_type, size_bytes, uploaded_by)
                    values ('other', 'Spoof', 'company/00000000-0000-0000-0000-000000000000/0d000000-0000-4000-8000-000000000009/s.pdf', 's.pdf', 'application/pdf', 1,
                            'a0000000-0000-4000-8000-000000000002')$$, '42501', null, 'cannot upload a document as someone else');
-select lives_ok($$insert into public.documents (id, document_type, title, storage_path, file_name, mime_type, size_bytes)
+select throws_ok($$insert into public.documents (id, document_type, title, storage_path, file_name, mime_type, size_bytes)
                   values ('0d000000-0000-4000-8000-000000000002', 'other', 'Own', 'company/00000000-0000-0000-0000-000000000000/0d000000-0000-4000-8000-000000000002/o.pdf', 'o.pdf', 'application/pdf', 1)$$,
-                'staff can register own uploads');
+                '42501', null, 'staff cannot insert documents rows directly (finalize_document_upload only)');
+select pg_temp.as_postgres();
+insert into public.documents (id, document_type, title, storage_path, file_name, mime_type, size_bytes, uploaded_by)
+values ('0d000000-0000-4000-8000-000000000002', 'other', 'Own', 'company/00000000-0000-0000-0000-000000000000/0d000000-0000-4000-8000-000000000002/o.pdf',
+        'o.pdf', 'application/pdf', 1, 'a0000000-0000-4000-8000-000000000003');
 select pg_temp.as_user('a0000000-0000-4000-8000-000000000002');
 select is(pg_temp.affected($$update public.documents set title = 'Renamed' where id = '0d000000-0000-4000-8000-000000000001'$$), 1,
           'dispatcher can edit own pending upload');

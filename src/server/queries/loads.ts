@@ -131,6 +131,8 @@ export type LoadsListParams = {
   /** Pickup date range, `YYYY-MM-DD` in the home-terminal timezone (inclusive). */
   from: string | null;
   to: string | null;
+  /** Delivered on or after this local day (`YYYY-MM-DD`, home-terminal timezone): the dashboard's "Completed loads" window. */
+  deliveredFrom: string | null;
 };
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
@@ -159,6 +161,7 @@ export function parseLoadsParams(raw: RawSearchParams, role: StaffSession["role"
   let from = date(first(raw.from));
   let to = date(first(raw.to));
   if (from && to && from > to) [from, to] = [to, from];
+  const deliveredFrom = date(first(raw.delivered_from));
   return {
     q: base.q,
     page: base.page,
@@ -169,6 +172,7 @@ export function parseLoadsParams(raw: RawSearchParams, role: StaffSession["role"
     driver,
     from,
     to,
+    deliveredFrom,
   };
 }
 
@@ -203,6 +207,7 @@ function applyFilters(
   if (params.driver.length) q = q.in("driver_id", params.driver);
   if (params.from) q = q.gte("pickup_at", localDayStartIso(params.from, ctx.timeZone));
   if (params.to) q = q.lt("pickup_at", localDayStartIso(params.to, ctx.timeZone, 1));
+  if (params.deliveredFrom) q = q.gte("actual_delivery_at", localDayStartIso(params.deliveredFrom, ctx.timeZone));
   const term = sanitizeLoadSearch(params.q);
   if (term) {
     q = q.or(

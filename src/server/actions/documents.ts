@@ -221,38 +221,22 @@ export async function finalizeDocumentUpload(input: { intentId: string }): Promi
   }
   const sha256 = createHash("sha256").update(bytes).digest("hex");
 
-  const { error: insertError } = await supabase.from("documents").insert({
-    id: intent.id,
-    document_type: intent.document_type as never,
-    title: intent.title,
-    storage_bucket: DOCUMENTS_BUCKET,
-    storage_path: intent.storage_path,
-    file_name: intent.file_name,
-    mime_type: intent.mime_type,
-    size_bytes: intent.size_bytes,
-    sha256,
-    driver_id: intent.driver_id,
-    load_id: intent.load_id,
-    truck_id: intent.truck_id,
-    trailer_id: intent.trailer_id,
-    issued_on: intent.issued_on,
-    expires_on: intent.expires_on,
-    notes: intent.notes,
-    uploaded_by: auth.staff.userId,
+  // The DB re-checks the live intent, the stored object + size and the type/link rules,
+  // inserts the row (id = intent id) and deletes the intent (direct INSERT is revoked).
+  const { error: finalizeError } = await supabase.rpc("finalize_document_upload", {
+    p_intent_id: intent.id,
+    p_sha256: sha256,
   });
-  if (insertError) {
-    if (insertError.code === "23505") {
-      // Finalized concurrently (double submit): the document exists, keep its file.
-      const { data: existing } = await supabase.from("documents").select("id").eq("id", intent.id).maybeSingle();
-      if (existing) {
-        await supabase.from("document_upload_intents").delete().eq("id", intent.id);
-        return ok({ id: intent.id });
-      }
-    }
+  if (finalizeError) {
+    // Finalized concurrently (double submit) by someone else's request: keep the file.
+    const { data: existing } = await supabase.from("documents").select("id").eq("id", intent.id).maybeSingle();
+    if (existing) return ok({ id: intent.id });
     await discardUpload(supabase, intent);
-    return dbFailure(insertError);
+    if (finalizeError.code === "22023" || finalizeError.code === "P0002" || finalizeError.code === "P0001") {
+      return fail("VALIDATION", `${finalizeError.message}. Upload the file again.`, { file: [finalizeError.message] });
+    }
+    return dbFailure(finalizeError);
   }
-  await supabase.from("document_upload_intents").delete().eq("id", intent.id);
 
   revalidateDocuments(intent);
   return ok({ id: intent.id });

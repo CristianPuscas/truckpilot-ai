@@ -359,15 +359,15 @@ select throws_ok($$insert into public.load_notes (load_id, body) values ('b00000
 -- dispatcher: write but never delete
 select pg_temp.as_user('a0000000-0000-4000-8000-000000000002');
 select is(pg_temp.affected($$update public.loads set special_instructions = 'Gate 4' where id = 'b0000000-0000-4000-8000-000000000002'$$), 1, 'dispatcher edits loads');
-select is(pg_temp.affected($$delete from public.loads where id = 'b0000000-0000-4000-8000-000000000002'$$), 0, 'dispatcher cannot delete loads');
+select throws_ok($$delete from public.loads where id = 'b0000000-0000-4000-8000-000000000002'$$, '42501', null, 'dispatcher cannot delete loads');
 select is(pg_temp.affected($$delete from public.load_assignments where load_id = 'b0000000-0000-4000-8000-000000000001'$$), 0, 'load assignments cannot be deleted');
--- admin: history makes loads undeletable
+-- admin: loads are never deleted (DELETE revoked in phase4_fixes; cancel instead)
 select pg_temp.as_user('a0000000-0000-4000-8000-000000000001');
-select throws_ok($$delete from public.loads where id = 'b0000000-0000-4000-8000-000000000002'$$, '23503', null,
+select throws_ok($$delete from public.loads where id = 'b0000000-0000-4000-8000-000000000002'$$, '42501', null,
                  'a load with assignments cannot be deleted, even by an admin');
 select pg_temp.mk_load('b0000000-0000-4000-8000-000000000003', 'DEL');
 select throws_ok($$delete from public.loads where id = 'b0000000-0000-4000-8000-000000000003'$$, '42501', null,
-                 'a load with status history cannot be deleted (append-only history)');
+                 'an available load cannot be deleted either (DELETE revoked)');
 -- inactive staff and anon see nothing
 select pg_temp.as_user('a0000000-0000-4000-8000-000000000004');
 select is(pg_temp.visible($$select 1 from public.v_loads_list$$), 0::bigint, 'inactive users see no loads');

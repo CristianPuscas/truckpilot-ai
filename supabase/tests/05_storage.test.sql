@@ -136,18 +136,19 @@ select pg_temp.as_user('a0000000-0000-4000-8000-000000000001');
 select is(pg_temp.affected($$delete from storage.objects where bucket_id = 'documents' and name like 'drivers/d0000000-0000-4000-8000-000000000001/%'$$), 1,
           'admin can delete objects');
 
--- the documents table mirrors the path rules
-select pg_temp.as_user('a0000000-0000-4000-8000-000000000002');
-select throws_ok($$insert into public.documents (document_type, title, storage_path, file_name, mime_type, size_bytes)
-                   values ('other', 'Bad path', 'secrets/x/y/z.pdf', 'z.pdf', 'application/pdf', 100)$$,
+-- the documents table mirrors the path rules (as the table owner: users cannot insert
+-- documents rows directly since Phase 4 fixes; finalize_document_upload does)
+select pg_temp.as_postgres();
+select throws_ok($$insert into public.documents (document_type, title, storage_path, file_name, mime_type, size_bytes, uploaded_by)
+                   values ('other', 'Bad path', 'secrets/x/y/z.pdf', 'z.pdf', 'application/pdf', 100, 'a0000000-0000-4000-8000-000000000002')$$,
                  '23514', null, 'documents.storage_path must follow {scope}/{uuid}/{uuid}/{file}');
-select throws_ok($$insert into public.documents (document_type, title, storage_path, file_name, mime_type, size_bytes)
+select throws_ok($$insert into public.documents (document_type, title, storage_path, file_name, mime_type, size_bytes, uploaded_by)
                    values ('other', 'Too big', 'company/00000000-0000-0000-0000-000000000000/e0000000-0000-4000-8000-000000000009/big.pdf',
-                           'big.pdf', 'application/pdf', 20971521)$$,
+                           'big.pdf', 'application/pdf', 20971521, 'a0000000-0000-4000-8000-000000000002')$$,
                  '23514', null, 'documents larger than 20 MB are rejected');
-select throws_ok($$insert into public.documents (document_type, title, storage_path, file_name, mime_type, size_bytes)
+select throws_ok($$insert into public.documents (document_type, title, storage_path, file_name, mime_type, size_bytes, uploaded_by)
                    values ('other', 'Exe', 'company/00000000-0000-0000-0000-000000000000/e0000000-0000-4000-8000-000000000009/x.exe',
-                           'x.exe', 'application/x-msdownload', 100)$$,
+                           'x.exe', 'application/x-msdownload', 100, 'a0000000-0000-4000-8000-000000000002')$$,
                  '23514', null, 'disallowed MIME types are rejected');
 select pg_temp.as_postgres();
 

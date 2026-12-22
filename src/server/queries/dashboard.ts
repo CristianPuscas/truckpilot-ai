@@ -56,6 +56,8 @@ const dashboardStatsSchema = z.object({
   pending_deliveries: count,
   overdue_deliveries: count.optional(),
   completed_loads_30d: count,
+  /** First local day (company timezone) of the completed-loads window, `YYYY-MM-DD`. */
+  completed_since: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   open_violations: count,
   pending_corrections: count,
   expiring_items: count,

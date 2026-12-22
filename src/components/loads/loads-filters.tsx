@@ -90,6 +90,27 @@ export function PickupDateFilter({ timeZone }: { timeZone: string }) {
           <X />
         </Button>
       ) : null}
+      <DeliveredFromChip />
     </div>
+  );
+}
+
+/** "Delivered since" filter set by the dashboard's "Completed loads" link (removable). */
+function DeliveredFromChip() {
+  const { searchParams, update } = useTableUrl();
+  const deliveredFrom = searchParams.get("delivered_from");
+  if (!deliveredFrom) return null;
+  return (
+    <span className="inline-flex h-8 items-center gap-1 rounded-md border bg-card pr-1 pl-2 text-xs">
+      Delivered since {deliveredFrom}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Clear delivered-since filter"
+        onClick={() => update({ delivered_from: null })}
+      >
+        <X />
+      </Button>
+    </span>
   );
 }

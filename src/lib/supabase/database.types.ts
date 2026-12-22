@@ -2874,6 +2874,10 @@ export type Database = {
         Args: { p_assignment_id: string; p_notes?: string };
         Returns: undefined;
       };
+      finalize_document_upload: {
+        Args: { p_intent_id: string; p_sha256: string };
+        Returns: string;
+      };
       get_dashboard_stats: { Args: { p_scope?: string }; Returns: Json };
       get_fleet_activity: {
         Args: { p_days?: number; p_scope?: string };

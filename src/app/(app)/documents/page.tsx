@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { DocumentsBrowser } from "@/components/documents/documents-browser";
 import { rolesForRoute } from "@/components/layout/nav-config";
 import { PageHeader } from "@/components/shared/page-header";
+import { Button } from "@/components/ui/button";
 import { can } from "@/lib/auth/permissions";
 import { requireRole } from "@/lib/auth/session";
 import { getDocumentRow, getDocumentsContext, listDocuments, parseDocumentsParams } from "@/server/queries/documents";
@@ -37,6 +39,11 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/docume
             CDLs), dates in {context.timeZone}.
             {canReview ? null : " Admin and Safety review uploads."}
           </>
+        }
+        actions={
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/documents/expirations">Compliance expirations</Link>
+          </Button>
         }
       />
       <DocumentsBrowser

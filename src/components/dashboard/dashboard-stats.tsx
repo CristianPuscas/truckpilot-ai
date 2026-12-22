@@ -29,6 +29,8 @@ export type DashboardStatsView = {
   pending_deliveries: number;
   overdue_deliveries?: number;
   completed_loads_30d: number;
+  /** First local day of the completed-loads window (`YYYY-MM-DD`); the link filters from it. */
+  completed_since: string;
 };
 
 /**
@@ -138,7 +140,7 @@ export function DashboardStats({
         icon={PackageCheck}
         tone="green"
         hint="Delivered in the last 30 days"
-        href={s("/loads?status=delivered")}
+        href={s(`/loads?status=delivered&delivered_from=${stats.completed_since}`)}
       />
     </div>
   );

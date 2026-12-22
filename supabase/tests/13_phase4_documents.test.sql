@@ -117,7 +117,7 @@ values
 -- ===========================================================================
 select has_table('public', 'document_upload_intents', 'upload intents table exists');
 select policies_are('public', 'documents',
-  array['documents_select','documents_insert','documents_update_admin_safety','documents_update_dispatcher_own','documents_delete'],
+  array['documents_select','documents_update_admin_safety','documents_update_dispatcher_own','documents_delete'],
   'documents has exactly the §3.2 policies');
 
 -- SELECT
@@ -135,21 +135,28 @@ select throws_ok($$select 1 from public.v_documents_list$$, '42501', null, 'anon
 
 -- INSERT: staff, only as themselves
 select pg_temp.as_user('a0000000-0000-4000-8000-000000000002');
-select lives_ok($$insert into public.documents (id, document_type, title, storage_path, file_name, mime_type, size_bytes)
+-- Phase 4 fixes: documents rows come only from finalize_document_upload (14_phase4_fixes).
+select throws_ok($$insert into public.documents (id, document_type, title, storage_path, file_name, mime_type, size_bytes)
                   values ('0d000000-0000-4000-8000-000000000011', 'bol', 'Docs D insert',
                           'company/00000000-0000-0000-0000-000000000000/0d000000-0000-4000-8000-000000000011/b.pdf', 'b.pdf', 'application/pdf', 10)$$,
-                'dispatcher can insert a document as uploader');
+                '42501', null, 'dispatcher cannot insert a document row directly');
+select pg_temp.as_postgres();
+insert into public.documents (id, document_type, title, storage_path, file_name, mime_type, size_bytes, uploaded_by)
+values ('0d000000-0000-4000-8000-000000000011', 'other', 'Docs D insert',
+        'company/00000000-0000-0000-0000-000000000000/0d000000-0000-4000-8000-000000000011/b.pdf', 'b.pdf', 'application/pdf', 10,
+        'a0000000-0000-4000-8000-000000000002');
 select is((select uploaded_by from public.documents where id = '0d000000-0000-4000-8000-000000000011'),
-          'a0000000-0000-4000-8000-000000000002'::uuid, 'uploaded_by defaults to auth.uid()');
+          'a0000000-0000-4000-8000-000000000002'::uuid, 'fixture document 11 exists');
+select pg_temp.as_user('a0000000-0000-4000-8000-000000000002');
 select throws_ok($$insert into public.documents (document_type, title, storage_path, file_name, mime_type, size_bytes, uploaded_by)
                    values ('bol', 'Docs spoof', 'company/00000000-0000-0000-0000-000000000000/0d000000-0000-4000-8000-000000000012/b.pdf',
                            'b.pdf', 'application/pdf', 10, 'a0000000-0000-4000-8000-000000000001')$$,
                  '42501', null, 'dispatcher cannot insert a document on behalf of someone else');
 select pg_temp.as_user('a0000000-0000-4000-8000-000000000003');
-select lives_ok($$insert into public.documents (id, document_type, title, storage_path, file_name, mime_type, size_bytes)
+select throws_ok($$insert into public.documents (id, document_type, title, storage_path, file_name, mime_type, size_bytes)
                   values ('0d000000-0000-4000-8000-000000000013', 'other', 'Docs S insert',
                           'company/00000000-0000-0000-0000-000000000000/0d000000-0000-4000-8000-000000000013/s.pdf', 's.pdf', 'application/pdf', 10)$$,
-                'safety can insert a document');
+                '42501', null, 'safety cannot insert a document row directly');
 select pg_temp.as_user('a0000000-0000-4000-8000-000000000004');
 select throws_ok($$insert into public.documents (document_type, title, storage_path, file_name, mime_type, size_bytes)
                    values ('other', 'Docs inactive', 'company/00000000-0000-0000-0000-000000000000/0d000000-0000-4000-8000-000000000014/i.pdf',
