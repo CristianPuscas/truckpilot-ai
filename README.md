@@ -26,6 +26,9 @@ npm run dev
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm test` / `npm run test:watch` | Vitest unit tests (`src/**/*.test.ts`) |
 | `npm run test:e2e` | Playwright browser checks in `e2e/` against a running server (see [End-to-end tests](#end-to-end-tests-playwright)) |
+| `npm run docs:hos-assumptions` / `docs:hos-assumptions:check` | Regenerate `docs/HOS_ASSUMPTIONS.md` from the engine's `assumptions[]` / fail if it is out of date |
+| `npm run loadtest:data` | Seed the load-test fleet (500 drivers, 90 days of events) into a **local** database |
+| `npm run loadtest` | Dashboard load test against a running server (target p95 < 1.5 s); see `docs/RUNBOOK.md` |
 
 ### End-to-end tests (Playwright)
 
@@ -62,3 +65,26 @@ forms). Parallel agents or a second checkout must build into a copy of the repo 
 `rsync -a --exclude .next ./ /tmp/tp-copy/ && cd /tmp/tp-copy && npm run build`), or wait
 for the other server to stop. Don't run `next dev` alongside a build in the same
 directory either.
+
+## Deployment
+
+Production runs on **Vercel + Supabase cloud**. The step-by-step guide — Supabase
+project, `supabase link` / `db push`, auth + SMTP settings, storage and backups, Vercel
+env vars (which are server-only), cron, first deploy, `npm run bootstrap:admin`, the AI
+assistant, monitoring, incidents, key rotation and restores — is
+**[docs/RUNBOOK.md](docs/RUNBOOK.md)**.
+
+- Scheduled jobs: `vercel.json` calls `/api/cron/daily` (HOS snapshot refresh and
+  held-violation re-check, document/CDL/medical expiry alerts, snapshot pruning, upload
+  intent and orphan-object cleanup, AI log pruning). `/api/cron/hourly` (HOS refresh
+  only) can be added on Vercel Pro. Both require `Authorization: Bearer $CRON_SECRET`.
+- Optional security tuning (defaults apply when unset; see [docs/SECURITY.md](docs/SECURITY.md)):
+  `LOGIN_MAX_FAILURES` (failed sign-ins per email + IP before throttling, default 5),
+  `LOGIN_WINDOW_MINUTES` (throttling window, default 15) and
+  `SESSION_IDLE_TIMEOUT_MINUTES` (idle sign-out, default 720 = 12 h; 0 = off).
+- Production deployments validate their environment at startup and refuse to start on
+  a misconfiguration (variable names only are logged), see `src/instrumentation.ts`.
+- The demo seed (`supabase/seed.sql`, `npm run seed:demo-users`) is **never** run in
+  production.
+- HOS assumptions for the Safety sign-off: [docs/HOS_ASSUMPTIONS.md](docs/HOS_ASSUMPTIONS.md)
+  (generated: `npx tsx scripts/gen-hos-assumptions.ts`).

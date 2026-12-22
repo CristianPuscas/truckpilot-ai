@@ -106,7 +106,12 @@ test("admin: CSV exports parse and match the page totals; exports are audited", 
   const { context, page } = await signIn(browser, "admin");
   const started = new Date(Date.now() - 5_000).toISOString();
 
-  await page.goto("/reports/driver-activity");
+  // A closed range (ending two UTC days ago, so before "today" in any company timezone):
+  // with today in range, duty segments still open are clipped at now(), so the page and the
+  // export (a separate request seconds later) would legitimately differ by drivers-on-duty ×
+  // elapsed seconds — ~2 h with load-test data. Same rows and query either way.
+  const day = (offset: number) => new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
+  await page.goto(`/reports/driver-activity?from=${day(31)}&to=${day(2)}`);
   await expect(page.getByTestId("report-page")).toBeVisible();
   await expect(page.getByTestId("report-chart").or(page.getByTestId("report-chart-empty"))).toBeVisible();
   await checkCsv(page, "drivers", [

@@ -17,6 +17,7 @@ const NOTICES: Record<string, { tone: "error" | "info"; text: string }> = {
     text: "Your account is deactivated or has no access. Contact your administrator.",
   },
   expired: { tone: "info", text: "Your session has ended. Sign in again to continue." },
+  idle: { tone: "info", text: "You were signed out after a period of inactivity. Sign in again to continue." },
   link_invalid: {
     tone: "error",
     text: "That link is invalid or has expired. Request a new one or ask your administrator.",

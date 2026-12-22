@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { AppSidebar, SidebarNavSkeleton } from "@/components/layout/app-sidebar";
+import { IdleTimeout } from "@/components/layout/idle-timeout";
 import {
   NotificationsBell,
   NotificationsBellSkeleton,
@@ -13,6 +14,7 @@ import { UserMenu, UserMenuSkeleton } from "@/components/layout/user-menu";
 import { DemoDataBanner, isDemoCompanyName } from "@/components/shared/demo-data-banner";
 import { SilentErrorBoundary } from "@/components/shared/silent-error-boundary";
 import { SidebarInset } from "@/components/ui/sidebar";
+import { sessionIdleTimeoutMs } from "@/lib/auth/security-policy";
 import { getCurrentStaff } from "@/lib/auth/session";
 import { StaffProvider } from "@/lib/auth/staff-context";
 import { signOut } from "@/server/actions/auth";
@@ -75,6 +77,7 @@ async function AccountMenu() {
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <StaffProvider staffPromise={getCurrentStaff()}>
+      <IdleTimeout timeoutMs={sessionIdleTimeoutMs()} />
       <SidebarShell>
         <AppSidebar
           nav={

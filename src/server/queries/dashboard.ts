@@ -23,13 +23,29 @@ export const DASHBOARD_HOS_MAX_AGE_MINUTES = 15;
 const HOS_SNAPSHOT_CURRENT_MS = 30 * 60_000;
 
 /**
+ * Most stale drivers recomputed inline per dashboard request (oldest snapshot first).
+ * Phase 7 load test: 100 inline recomputes cost ~1.5 s when a large fleet went stale at
+ * once (each recompute is several round trips plus the engine); 20 keep that under
+ * ~0.4 s. The rest is left to the next dashboard loads (20 more each) and the
+ * `hos_refresh` cron job (/api/cron/hourly and /api/cron/daily, see docs/RUNBOOK.md).
+ * Writes (status changes, corrections, settings) still recompute the affected drivers
+ * immediately (services/hos.ts `recomputeAfterWrite`), so this only bounds how quickly
+ * the clock-driven ageing of untouched drivers is caught up on a very large fleet;
+ * HOS counts on the dashboard only ever use snapshots ≤ 30 minutes old.
+ */
+export const DASHBOARD_HOS_INLINE_RECOMPUTE_LIMIT = 20;
+
+/**
  * Phase 3 (§4.2): before HOS numbers are read, recompute stale engine snapshots
  * (active drivers with events in the last 9 days; missing, > 15 min old, or older
- * than an input change). Runs once per request; the caller has already passed
- * requireStaff(). Never throws.
+ * than an input change), at most DASHBOARD_HOS_INLINE_RECOMPUTE_LIMIT per request.
+ * Runs once per request; the caller has already passed requireStaff(). Never throws.
  */
 const refreshHosSnapshots = cache(async () =>
-  ensureFreshSnapshots({ maxAgeMinutes: DASHBOARD_HOS_MAX_AGE_MINUTES, limit: 100 }),
+  ensureFreshSnapshots({
+    maxAgeMinutes: DASHBOARD_HOS_MAX_AGE_MINUTES,
+    limit: DASHBOARD_HOS_INLINE_RECOMPUTE_LIMIT,
+  }),
 );
 
 /** `mine` only applies to dispatchers (drivers.dispatcher_id = auth.uid()). */

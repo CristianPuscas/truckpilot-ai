@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 
+import { ZodCspConfig } from "@/components/shared/zod-csp-config";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={cn(fontSans.variable, fontMono.variable, "h-full antialiased")}
     >
       <body className="min-h-full font-sans">
+        <ZodCspConfig />
         <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
         <Toaster theme="light" position="top-right" richColors closeButton />
       </body>

@@ -733,7 +733,9 @@ export async function getDriverComplianceHistory(driverId: string): Promise<{
       at: v.occurred_at,
       kind: "violation",
       title: `Violation: ${VIOLATION_RULE_LABELS[v.rule]} (${v.severity})`,
-      detail: v.resolution_note ? `${v.description} — Resolution: ${v.resolution_note}` : v.description,
+      detail: v.resolution_note
+        ? `${v.description} — ${["resolved", "dismissed", "confirmed"].includes(v.status) ? "Resolution" : "Note"}: ${v.resolution_note}`
+        : v.description,
       status: v.status,
       href: `/safety?tab=violations&status=all&driver=${driverId}`,
     });

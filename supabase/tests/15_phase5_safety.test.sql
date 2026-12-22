@@ -147,8 +147,9 @@ select throws_ok($$update public.violations set status = 'resolved', resolution_
                    where id = 'e5000000-0000-4000-8000-000000000001'$$, '23514', null, 'resolving without a note is rejected');
 select throws_ok($$update public.violations set status = 'dismissed', resolution_note = '   '
                    where id = 'e5000000-0000-4000-8000-000000000001'$$, '23514', null, 'dismissing with a blank note is rejected');
-select lives_ok($$update public.violations set status = 'under_review' where id = 'e5000000-0000-4000-8000-000000000001'$$,
-                'moving to under review needs no resolution note in the DB');
+select lives_ok($$update public.violations set status = 'under_review', resolution_note = 'Reviewing the log'
+                  where id = 'e5000000-0000-4000-8000-000000000001'$$,
+                'moving to under review with a note (L-1, Phase 7: every status change needs a note)');
 select lives_ok($$update public.violations set status = 'resolved', resolution_note = 'Coached the driver'
                   where id = 'e5000000-0000-4000-8000-000000000001'$$, 'safety resolves with a note');
 select is((select resolved_by from public.violations where id = 'e5000000-0000-4000-8000-000000000001'),

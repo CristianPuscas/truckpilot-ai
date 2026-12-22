@@ -11,7 +11,6 @@ import {
   addReviewNoteSchema,
   assignViolationSchema,
   changeViolationStatusSchema,
-  CLOSED_VIOLATION_STATUSES,
   createInvestigationSchema,
   logReviewSchema,
   updateInvestigationSchema,
@@ -93,10 +92,12 @@ export async function changeViolationStatus(input: ChangeViolationStatusInput): 
     );
   }
 
-  const closing = (CLOSED_VIOLATION_STATUSES as readonly string[]).includes(status) || status === "confirmed";
+  // Every status change stores its note (L-1): for dismissed / resolved / confirmed it is the
+  // resolution note; for open / under review it is the reason for the change. The DB enforces
+  // the same rule for every signed-in caller (trigger require_violation_status_note).
   const { error } = await supabase
     .from("violations")
-    .update({ status, resolution_note: closing ? note : null })
+    .update({ status, resolution_note: note })
     .eq("id", id);
   if (error) {
     const mapped = dbFailure(error);
@@ -221,7 +222,7 @@ export async function createInvestigation(input: CreateInvestigationInput): Prom
   if (v.violationId && violationStatus === "open") {
     const { error: vError } = await supabase
       .from("violations")
-      .update({ status: "under_review", resolution_note: null })
+      .update({ status: "under_review", resolution_note: `Investigation opened: ${v.title}` })
       .eq("id", v.violationId);
     if (vError) return dbFailure(vError);
   }
