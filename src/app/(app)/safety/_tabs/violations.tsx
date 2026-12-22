@@ -171,7 +171,10 @@ export async function ViolationsTab({
                       <span className="block text-xs whitespace-normal text-muted-foreground">{v.description}</span>
                       {v.resolutionNote ? (
                         <span className="mt-1 block text-xs whitespace-normal" data-testid="violation-resolution">
-                          <span className="font-medium">Resolution:</span> {v.resolutionNote}
+                          <span className="font-medium">
+                            {v.status === "resolved" || v.status === "dismissed" || v.status === "confirmed" ? "Resolution:" : "Note:"}
+                          </span>{" "}
+                          {v.resolutionNote}
                           {v.resolvedBy ? <span className="text-muted-foreground"> — {v.resolvedBy}</span> : null}
                         </span>
                       ) : null}

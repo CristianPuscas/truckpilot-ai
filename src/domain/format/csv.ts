@@ -5,8 +5,10 @@
  *   contains a comma, a double quote, CR or LF is wrapped in double quotes and its
  *   quotes are doubled.
  * - Formula injection (CSV injection): a text cell that starts with `=`, `+`, `-`, `@`,
- *   a tab or a carriage return is prefixed with a single quote so Excel / Sheets show
- *   it as text instead of evaluating it (OWASP recommendation). Finite numbers are
+ *   a tab or a carriage return — also after leading whitespace, since spreadsheet
+ *   apps may trim it on import (e.g. ` =HYPERLINK(...)`) — is prefixed with a single
+ *   quote so Excel / Sheets show it as text instead of evaluating it (OWASP
+ *   recommendation). Finite numbers are
  *   written as numbers and are never prefixed, so negative values stay numeric.
  * - `CSV_BOM` (UTF-8 byte order mark) goes first so Excel opens the file as UTF-8.
  */
@@ -17,6 +19,8 @@ export const CSV_BOM = "\uFEFF";
 export const CSV_EOL = "\r\n";
 
 const FORMULA_START = /^[=+\-@\t\r]/;
+/** Leading whitespace (incl. NBSP / BOM / line breaks) before a formula trigger. */
+const PADDED_FORMULA_START = /^[\s\u00a0\ufeff]+[=+\-@]/;
 const NEEDS_QUOTES = /[",\r\n]/;
 
 /** One escaped CSV field. */
@@ -25,7 +29,7 @@ export function csvCell(value: CsvValue): string {
   if (typeof value === "number") return Number.isFinite(value) ? String(value) : "";
   if (typeof value === "boolean") return value ? "true" : "false";
   let s = value;
-  if (FORMULA_START.test(s)) s = `'${s}`;
+  if (FORMULA_START.test(s) || PADDED_FORMULA_START.test(s)) s = `'${s}`;
   return NEEDS_QUOTES.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

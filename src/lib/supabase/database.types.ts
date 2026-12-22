@@ -178,6 +178,31 @@ export type Database = {
         };
         Relationships: [];
       };
+      auth_login_attempts: {
+        Row: {
+          attempted_at: string;
+          email_hash: string;
+          id: number;
+          ip: string;
+          succeeded: boolean;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempted_at?: string;
+          email_hash: string;
+          id?: never;
+          ip: string;
+          succeeded: boolean;
+        };
+        Update: {
+          attempted_at?: string;
+          email_hash?: string;
+          id?: never;
+          ip?: string;
+          succeeded?: boolean;
+        };
+        Relationships: [];
+      };
       company_settings: {
         Row: {
           ai_enabled: boolean;
@@ -3164,6 +3189,41 @@ export type Database = {
       };
       log_audit_event: {
         Args: { p_action: string; p_context?: Json; p_record_id?: string; p_table?: string };
+        Returns: number;
+      };
+      login_throttle_check: {
+        Args: { p_email: string; p_ip: string; p_max_failures?: number; p_window_seconds?: number };
+        Returns: number;
+      };
+      login_throttle_record: {
+        Args: { p_email: string; p_ip: string; p_succeeded: boolean };
+        Returns: undefined;
+      };
+      ops_hos_recheck_candidates: {
+        Args: { p_limit?: number };
+        Returns: {
+          driver_id: string;
+          last_computed_at: string;
+        }[];
+      };
+      ops_job_begin: { Args: { p_job: string; p_min_interval_seconds?: number }; Returns: Json };
+      ops_job_finish: {
+        Args: { p_details?: Json; p_run_id: number; p_status: string };
+        Returns: undefined;
+      };
+      ops_orphan_storage_objects: {
+        Args: { p_limit?: number; p_min_age_hours?: number };
+        Returns: {
+          created_at: string;
+          name: string;
+        }[];
+      };
+      ops_prune_ai_request_log: {
+        Args: { p_keep_hours?: number; p_limit?: number };
+        Returns: number;
+      };
+      ops_prune_hos_snapshots: {
+        Args: { p_keep_alert_days?: number; p_keep_days?: number; p_limit?: number };
         Returns: number;
       };
       report_compliance_events: {

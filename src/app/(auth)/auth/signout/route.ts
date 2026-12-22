@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { appUrl } from "@/server/env";
 
-const REASONS = new Set(["inactive", "expired"]);
+const REASONS = new Set(["inactive", "expired", "idle"]);
 
 async function handle(request: NextRequest) {
   const supabase = await createClient();

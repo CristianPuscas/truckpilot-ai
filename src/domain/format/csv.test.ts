@@ -31,8 +31,18 @@ describe("csvCell (RFC 4180)", () => {
     expect(csvCell("@SUM(A1:A2)")).toBe("'@SUM(A1:A2)");
     expect(csvCell("\t=1")).toBe("'\t=1");
     expect(csvCell("\r=1")).toBe('"\'\r=1"');
-    // only the first character matters
+    // only the first non-whitespace character matters
     expect(csvCell("a=b")).toBe("a=b");
+    expect(csvCell("Note: =x")).toBe("Note: =x");
+  });
+
+  it("neutralizes a formula behind leading whitespace (I-4)", () => {
+    expect(csvCell(" =1+1")).toBe("' =1+1");
+    expect(csvCell("   +SUM(A1)")).toBe("'   +SUM(A1)");
+    expect(csvCell("\u00a0@cmd")).toBe("'\u00a0@cmd");
+    expect(csvCell("\n-2")).toBe('"\'\n-2"');
+    expect(csvCell("  plain text")).toBe("  plain text");
+    expect(csvCell("   ")).toBe("   ");
   });
 
   it("keeps negative numbers numeric (no prefix)", () => {

@@ -2,6 +2,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import { CRON_SECRET_MIN_LENGTH } from "./services/env-validation";
+
 /**
  * Server-only environment (secrets). Importing this file from a client
  * component fails the build because of `server-only`.
@@ -44,4 +46,14 @@ export function getServerEnv(): ServerEnv {
 /** Absolute URL on this app, e.g. appUrl('/auth/confirm?next=/set-password'). */
 export function appUrl(path: string): string {
   return `${getServerEnv().appUrl}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+/**
+ * CRON_SECRET for /api/cron/* (Vercel Cron sends it as `Authorization: Bearer …`).
+ * Returns null when unset or shorter than CRON_SECRET_MIN_LENGTH: the cron routes
+ * then refuse every request. Read on each call (never cached in module state).
+ */
+export function getCronSecret(): string | null {
+  const s = process.env.CRON_SECRET?.trim();
+  return s && s.length >= CRON_SECRET_MIN_LENGTH ? s : null;
 }

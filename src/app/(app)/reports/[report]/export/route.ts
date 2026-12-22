@@ -13,9 +13,11 @@ import { loadReport } from "@/server/queries/reports";
 /**
  * GET /reports/{report}/export?from=YYYY-MM-DD&to=YYYY-MM-DD[&table=id]
  *
- * CSV export of one report table (§7 PHASE 5). Requires the report's permission
- * (§6.6: 401 when signed out, 403 for a role without it; the Proxy also answers
- * 403 first). Renders the same table model as the page, streams `text/csv`
+ * CSV export of one report table (§7 PHASE 5). Requires the report's permission.
+ * A signed-out browser never reaches this handler: the Proxy redirects it (307) to
+ * /login?next=… first, and answers 403 itself for a role without the report's path.
+ * The 401 / 403 below are defense in depth (e.g. a session that expires between the
+ * Proxy and the handler, or a role change). Renders the same table model as the page, streams `text/csv`
  * (UTF-8 with BOM for Excel, CRLF records, RFC 4180 escaping and formula-
  * injection neutralizing in domain/format/csv.ts) and is audited
  * `report.exported`.

@@ -169,10 +169,13 @@ insert into fx values
   ('v_recent_activity',           $$entity_id = 'f0000000-0000-4000-8000-000000000001'$$, 'ads');
 grant select on fx to public;
 
--- every public table/view is covered by the matrix (fails if a new object is added without a row here)
+-- every public table/view is covered by the matrix (fails if a new object is added without a row here).
+-- Service-role-only tables (no SELECT grant for authenticated, e.g. auth_login_attempts) are
+-- checked in 99_rls_coverage instead.
 select set_eq(
   $$select c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
-     where n.nspname = 'public' and c.relkind in ('r','v')$$,
+     where n.nspname = 'public' and c.relkind in ('r','v')
+       and has_table_privilege('authenticated', c.oid, 'SELECT')$$,
   $$select obj from fx$$,
   'the SELECT matrix covers every public table and view');
 select is((select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace

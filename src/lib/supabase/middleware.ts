@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { canAccessPath } from "@/components/layout/nav-config";
 import { appRoleFromClaims } from "@/lib/auth/claims";
+import { ACTIVITY_COOKIE, decideIdle, sessionIdleTimeoutMs } from "@/lib/auth/security-policy";
 import { getPublicEnv } from "@/lib/utils/env";
 
 import type { Database } from "./database.types";
@@ -57,9 +58,40 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   // Do not run code between createServerClient and getClaims(): it verifies the
   // JWT and refreshes an expired session (writing Set-Cookie through setAll).
   const { data } = await supabase.auth.getClaims();
-  const isAuthenticated = Boolean(data?.claims?.sub);
+  let isAuthenticated = Boolean(data?.claims?.sub);
+  let idleExpired = false;
 
   const { pathname, search } = request.nextUrl;
+
+  // Idle timeout (Phase 7, docs/SECURITY.md §"Sessions"): sign out a session with no user
+  // activity for SESSION_IDLE_TIMEOUT_MINUTES (default 12 h). Activity = full page loads and
+  // server actions here, plus real input events in the browser (IdleTimeout component).
+  const idleTimeoutMs = sessionIdleTimeoutMs();
+  if (isAuthenticated && idleTimeoutMs > 0) {
+    const claims = data!.claims as { sub: string; session_id?: unknown };
+    const decision = decideIdle({
+      cookie: request.cookies.get(ACTIVITY_COOKIE)?.value,
+      sessionId: typeof claims.session_id === "string" ? claims.session_id : claims.sub,
+      nowMs: Date.now(),
+      timeoutMs: idleTimeoutMs,
+      userActivity: isUserActivity(request),
+    });
+    if (decision.action === "expire") {
+      // Revokes this session's refresh token and clears the auth cookies (through setAll).
+      await supabase.auth.signOut({ scope: "local" });
+      response.cookies.delete(ACTIVITY_COOKIE);
+      isAuthenticated = false;
+      idleExpired = true;
+    } else if (decision.action === "write") {
+      response.cookies.set(ACTIVITY_COOKIE, decision.value, {
+        path: "/",
+        sameSite: "lax",
+        secure: request.nextUrl.protocol === "https:",
+        httpOnly: false, // the browser bumps it on user input (src/components/layout/idle-timeout.tsx)
+        maxAge: Math.ceil(idleTimeoutMs / 1000) + 86_400,
+      });
+    }
+  }
 
   const redirectTo = (url: URL) => {
     const redirect = NextResponse.redirect(url);
@@ -83,6 +115,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     url.pathname = "/login";
     url.search = "";
     url.searchParams.set("next", `${pathname}${search}`);
+    if (idleExpired) url.searchParams.set("error", "idle");
     return redirectTo(url);
   }
 
@@ -115,6 +148,12 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   }
 
   return response;
+}
+
+/** A request the user caused directly: a full page load or a server action (not RSC polling/prefetch). */
+function isUserActivity(request: NextRequest): boolean {
+  if (request.method === "POST") return request.headers.has("next-action");
+  return request.method === "GET" && !isRscRequest(request) && request.headers.get("sec-fetch-dest") !== "empty";
 }
 
 function isRscRequest(request: NextRequest): boolean {

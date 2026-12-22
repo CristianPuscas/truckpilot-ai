@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { logAuditEvent } from "@/lib/auth/audit";
 import { mustChangePasswordFromClaims } from "@/lib/auth/claims";
+import { clientIpFromHeaders, LOGIN_THROTTLED_MESSAGE } from "@/lib/auth/security-policy";
 import { TEMPORARY_PASSWORD_PATH } from "@/lib/auth/session";
 import { createClient, type ServerSupabaseClient } from "@/lib/supabase/server";
 import { fail, ok, validationFailure, type ActionResult } from "@/lib/utils/action-result";
@@ -18,6 +19,7 @@ import {
   type SetPasswordInput,
 } from "@/lib/validation/auth";
 import { appUrl } from "@/server/env";
+import { loginRetryAfterSeconds, recordLoginAttempt } from "@/server/services/login-throttle";
 import { clearMustChangePassword } from "@/server/services/temporary-password";
 
 const INACTIVE_MESSAGE =
@@ -27,19 +29,27 @@ const INVALID_CREDENTIALS_MESSAGE = "Incorrect email or password.";
 /**
  * Password sign-in. On success redirects (throws) to the sanitized `next`
  * path; on failure returns an ActionResult error.
+ *
+ * Throttled per email + client IP (Phase 7, src/server/services/login-throttle.ts):
+ * while throttled, GoTrue is not called at all and the answer is the same generic
+ * message whether or not the account exists.
  */
 export async function signIn(input: LoginInput): Promise<ActionResult> {
   const parsed = loginSchema.safeParse(input);
   if (!parsed.success) return validationFailure(parsed.error);
   const { email, password, next } = parsed.data;
 
+  const ip = clientIpFromHeaders(await headers());
+  if ((await loginRetryAfterSeconds(email, ip)) > 0) return fail("RULE", LOGIN_THROTTLED_MESSAGE);
+
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error || !data.user) {
     if (error?.code === "user_banned") return fail("FORBIDDEN", INACTIVE_MESSAGE);
-    if (error && error.status === 429) {
-      return fail("RULE", "Too many sign-in attempts. Wait a few minutes and try again.");
+    if (error && error.status === 429) return fail("RULE", LOGIN_THROTTLED_MESSAGE);
+    if (!error || error.status === 400 || ["invalid_credentials", "email_not_confirmed"].includes(error.code ?? "")) {
+      await recordLoginAttempt(email, ip, false);
     }
     if (error && error.code && !["invalid_credentials", "email_not_confirmed"].includes(error.code)) {
       console.warn(`[auth] sign-in failed: ${error.code}`);
@@ -47,6 +57,7 @@ export async function signIn(input: LoginInput): Promise<ActionResult> {
     return fail("VALIDATION", INVALID_CREDENTIALS_MESSAGE);
   }
 
+  await recordLoginAttempt(email, ip, true);
   const userId = data.user.id;
   const { data: profile } = await supabase
     .from("profiles")

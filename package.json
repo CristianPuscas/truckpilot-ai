@@ -17,7 +17,11 @@
     "db:gen-load-status": "tsx scripts/gen-load-status-fixture.ts",
     "bootstrap:admin": "tsx scripts/bootstrap-admin.ts",
     "seed:demo-users": "tsx scripts/seed-demo-users.ts",
-    "ai:eval": "tsx scripts/ai-eval.ts"
+    "ai:eval": "tsx scripts/ai-eval.ts",
+    "docs:hos-assumptions": "tsx scripts/gen-hos-assumptions.ts",
+    "docs:hos-assumptions:check": "tsx scripts/gen-hos-assumptions.ts --check",
+    "loadtest:data": "tsx scripts/load-test-data.ts",
+    "loadtest": "tsx scripts/load-test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
