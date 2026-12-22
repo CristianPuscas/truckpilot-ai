@@ -152,10 +152,22 @@ void main(async () => {
   psql(dbUrl, "select pg_stat_statements_reset();");
   const session = await signIn(supabaseUrl, publishableKey, email, password);
 
+  // A 200 is not enough: error.tsx pages ("… could not be loaded") and failed streamed
+  // sections (React's data-dgst error template) also answer 200. Each page must render its
+  // real content: the /hos board needs at least one driver row with an engine data-as-of.
+  const ERROR_MARKERS = ["Something went wrong", "could not be loaded", "couldn't load", "Couldn't load", "data-dgst="];
+  const REQUIRED: Record<string, RegExp[]> = {
+    "/dashboard": [/Total drivers/, /Drivers right now/],
+    "/hos": [/data-testid="hos-board-driver"[^>]*data-as-of="\d{4}-/],
+  };
   const page = (path: string) => async () => {
     const res = await fetch(`${base}${path}`, { headers: { cookie: session.cookie }, redirect: "manual" });
     const text = await res.text();
-    return { ok: res.status === 200 && !text.includes("Something went wrong"), bytes: text.length };
+    const ok =
+      res.status === 200 &&
+      !ERROR_MARKERS.some((m) => text.includes(m)) &&
+      (REQUIRED[path] ?? []).every((re) => re.test(text));
+    return { ok, bytes: text.length };
   };
   for (const p of ["/dashboard", "/hos"]) await page(p)(); // warm-up (compile caches, connections)
   const pages = {

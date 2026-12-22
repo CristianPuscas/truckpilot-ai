@@ -20,6 +20,10 @@ Design source: `docs/ARCHITECTURE_PLAN.md` §5 and §7 (Phase 3).
 - Total: never throws on data. Bad data becomes `dataQuality` issues. It throws only
   when `now` is not a finite number (a caller bug).
 - Byte-identical output for identical input, whatever the event order.
+- Timezone lookups (`Intl` through `@date-fns/tz`) are memoized in bounded module-level
+  caches in `time.ts` (per timezone and UTC hour; an hour containing a transition is
+  never cached). They memoize deterministic functions only, so they change speed, not
+  results (~2.7 → ~0.5 ms per 17-day driver log in a local benchmark).
 
 ## 2. Public API (`src/domain/hos/index.ts`)
 
@@ -173,6 +177,7 @@ Rounding: computed in ms; remaining values are floored and used values ceiled (c
 | `cycle-calendar.test.ts` | §5.5 items 26–30: DST spring-forward (23 h) and fall-back (25 h) days in America/Chicago, 06:00 day start, day start in the DST gap, New York vs Los Angeles, midnight-crossing segments; recap before/after restart; restart tracker; projection with restart; `cycleExhaustedAt` with roll-off. |
 | `input-handling.test.ts` | Invalid events, duplicate/conflicting ids, same timestamps, special-category sanitising, gap before the first event, invalid timezone/day start/cycle, limits override, adapters, hash. |
 | `explain.test.ts` | Headlines, reasons, CFR references, local-time text, purity. |
+| `time-cache.test.ts` | The timezone memo caches in `time.ts` (offset + abbreviation per timezone and UTC hour, day starts, timezone validity) give exactly the uncached `@date-fns/tz` results: every 7 minutes around DST transitions (Chicago, New York, Los Angeles, London, St. John's), Lord Howe's mid-hour 30-minute shift (that hour is never cached), Kathmandu, UTC, a historical LMT offset with seconds, a carrier day start inside the DST gap; 23 h / 25 h days; bounded sizes; byte-identical `computeHos` with cold and warm caches. |
 | `properties.test.ts` | fast-check: agreement with a brute-force minute-grid **oracle** (`oracle.ts`, test-only) on all four clocks and every violating minute for random logs (split and adverse off, 60/7 and 70/8, restart on/off, four timezones, DST dates); clocks within [0, limit]; `availableDrivingNowMin ≤` every clock; drive/shift/break monotonic while driving continues; order-independence; recap rows add up to the day length. |
 
 Item 46 of §5.5 (corrections → effective view → engine) is a service integration test
@@ -249,10 +254,16 @@ when all of these hold, otherwise it is *held* (`ComputeOutcome.violations.held`
    plausible (≤ 14 h, i.e. no `log_possibly_incomplete`).
 
 Threshold warnings (`hos_warning` notifications) follow rules 2 and 3 too. Held violations
-are re-evaluated by `ensureFreshSnapshots` (dashboard, every ≤ 15 minutes per driver), so a
-genuine violation — a driver who is actually driving past a limit with a current log — is
-recorded and notified at the latest one snapshot cycle after the log settles; a log entered
-event by event, in any order, is judged only once it is complete. Rows are never closed
+are re-evaluated by `ensureFreshSnapshots`: on every dashboard load (snapshots > 15 minutes
+old, at most `DASHBOARD_HOS_INLINE_RECOMPUTE_LIMIT` = **20 drivers per load**, oldest first,
+so a large fleet that went stale at once is caught up over several loads) and by the
+`hos_refresh` cron job (`/api/cron/hourly`: drivers whose latest snapshot still has engine
+violations, then snapshots > 20 minutes old, ≤ 300 drivers; `/api/cron/daily`: > 60 minutes,
+≤ 500 drivers; see docs/RUNBOOK.md §2.3). A genuine violation — a driver who is actually
+driving past a limit with a current log — is therefore recorded and notified at the latest
+one snapshot cycle after the log settles (with neither dashboard traffic nor the hourly cron,
+at the daily run); a log entered event by event, in any order, is judged only once it is
+complete. Rows are never closed
 while the log is settling either. The seed backdates `created_at` to `started_at` so the
 demo log reads as recorded live.
 
@@ -270,6 +281,19 @@ never counts as open (`get_dashboard_stats.open_violations`). Rows Safety review
 severity, the `ongoing` / `provisional` flags, a missing end, or — while ongoing — growth of
 at least `ONGOING_UPDATE_STEP_MIN` = 15 minutes. When the driving has ended, one write
 brings the row to its final values.
+
+**Board result reuse (`src/server/queries/hos.ts`, read-only).** The `/hos` board loads
+every driver's engine input in one `hos_board_events` RPC per 500 drivers (security
+invoker: same RLS and rows as the per-driver reads) and may reuse a driver's board result
+from an earlier board request for **15–30 s** (a fixed per-driver limit between
+`HOS_BOARD_REUSE_MS / 2` and `HOS_BOARD_REUSE_MS` = 30 s, so a cold board's results do not
+all expire together). Reuse is keyed by the identical engine input — timezone, HOS settings,
+history coverage and every effective row's id / status / start / special category / adverse
+flag, in order — and is refused when any row starts after the reused calculation time. Any
+new, corrected or voided event, settings change or window shift recomputes that driver at
+once. A reused row is exactly `computeHos` at its own `asOf`; the board shows the oldest
+`asOf`. The cache is per server process and bounded (5 000 drivers); the driver page, the
+cycle calculator, snapshots and violation recording always run the engine live.
 
 **Display.** Violation and warning notification bodies show durations as h:mm
 (`formatHm`); explain text uses rule names (`VIOLATION_LABEL`, e.g. "70-hour/8-day cycle"),

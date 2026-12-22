@@ -35,10 +35,10 @@ describe("hosRefreshJob", () => {
     ensureFresh
       .mockResolvedValueOnce({ stale: 2, computed: 2, failed: [] })
       .mockResolvedValueOnce({ stale: 5, computed: 4, failed: [{ driverId: "d9", error: "x" }] });
-    const result = await hosRefreshJob({ maxAgeMinutes: 45, limit: 300 })(ctx(db));
+    const result = await hosRefreshJob({ maxAgeMinutes: 20, limit: 300 })(ctx(db));
 
     expect(ensureFresh.mock.calls[0][1]).toMatchObject({ driverIds: ["d1", "d2"], maxAgeMinutes: 15 });
-    expect(ensureFresh.mock.calls[1][1]).toMatchObject({ maxAgeMinutes: 45, limit: 300 });
+    expect(ensureFresh.mock.calls[1][1]).toMatchObject({ maxAgeMinutes: 20, limit: 300 });
     expect(ensureFresh.mock.calls[1][1].driverIds).toBeUndefined();
     expect(result).toEqual({ recheckCandidates: 2, recheckComputed: 2, stale: 5, computed: 4, failedDrivers: 1 });
   });
@@ -172,5 +172,12 @@ describe("SCHEDULES", () => {
       "prune_ai_request_log",
     ]);
     expect(SCHEDULES.hourly.jobs.map(([n]) => n)).toEqual(["hos_refresh"]);
+  });
+
+  it("hourly refreshes snapshots older than 20 min (the dashboard counts ones <= 30 min old)", async () => {
+    const db = mockDb({ rpc: { ops_hos_recheck_candidates: () => ({ data: [], error: null }) } });
+    ensureFresh.mockResolvedValueOnce({ stale: 0, computed: 0, failed: [] });
+    await SCHEDULES.hourly.jobs[0]![1](ctx(db));
+    expect(ensureFresh.mock.calls[0][1]).toMatchObject({ maxAgeMinutes: 20, limit: 300 });
   });
 });

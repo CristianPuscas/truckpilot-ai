@@ -110,6 +110,13 @@ select is((select count(*)::int from app.job_run_log where job = 'cron:stale' an
 -- ---------------------------------------------------------------------------
 -- ops_prune_hos_snapshots
 -- ---------------------------------------------------------------------------
+-- Isolation: snapshots already in the database (load-test / e2e data) must neither count
+-- toward the prune results nor use up the per-call cap. Inside this rolled-back transaction
+-- every non-fixture snapshot old enough to be prunable is moved to "now" (ineligible).
+update public.hos_calculations set computed_at = now()
+ where computed_at < now() - interval '7 days'
+   and driver_id not in ('d7000000-0000-4000-8000-000000000001', 'd7000000-0000-4000-8000-000000000002',
+                         'd7000000-0000-4000-8000-000000000003');
 create temp table t_snap (label text, id uuid) on commit drop;
 insert into t_snap values
   ('d1_old_ok',      pg_temp.snap('d7000000-0000-4000-8000-000000000001', interval '60 days', 'ok')),
@@ -142,10 +149,11 @@ select ok(exists (select 1 from public.hos_calculations where id = (select id fr
 -- ---------------------------------------------------------------------------
 -- ops_hos_recheck_candidates: active drivers whose latest snapshot has violations
 -- ---------------------------------------------------------------------------
-select pg_temp.snap('d7000000-0000-4000-8000-000000000002', interval '10 minutes', 'violation', 2);
-select pg_temp.snap('d7000000-0000-4000-8000-000000000003', interval '10 minutes', 'violation', 1);
+-- Candidates come oldest first: 8 d 23 h keeps the fixtures ahead of other drivers' rows.
+select pg_temp.snap('d7000000-0000-4000-8000-000000000002', interval '8 days 23 hours', 'violation', 2);
+select pg_temp.snap('d7000000-0000-4000-8000-000000000003', interval '8 days 23 hours', 'violation', 1);
 select pg_temp.as_service();
-select is((select array_agg(driver_id::text) from public.ops_hos_recheck_candidates(100)
+select is((select array_agg(driver_id::text) from public.ops_hos_recheck_candidates(1000)
             where driver_id::text like 'd7000000%'),
           array['d7000000-0000-4000-8000-000000000002'], 'only the active driver whose latest snapshot has violations');
 
@@ -154,10 +162,11 @@ select is((select array_agg(driver_id::text) from public.ops_hos_recheck_candida
 -- ---------------------------------------------------------------------------
 select pg_temp.as_postgres();
 insert into storage.objects (bucket_id, name, created_at) values
-  ('documents', 'drivers/d7000000-0000-4000-8000-000000000001/e7000000-0000-4000-8000-000000000001/orphan.pdf', now() - interval '2 days'),
+  -- oldest first: a 20-year-old fixture is listed ahead of any other orphan in the bucket
+  ('documents', 'drivers/d7000000-0000-4000-8000-000000000001/e7000000-0000-4000-8000-000000000001/orphan.pdf', now() - interval '20 years'),
   ('documents', 'drivers/d7000000-0000-4000-8000-000000000001/e7000000-0000-4000-8000-000000000002/young.pdf', now() - interval '2 hours');
 select pg_temp.as_service();
-select is((select array_agg(name) from public.ops_orphan_storage_objects(1, 100) where name like '%/d7000000-%'),
+select is((select array_agg(name) from public.ops_orphan_storage_objects(1, 1000) where name like '%/d7000000-%'),
           array['drivers/d7000000-0000-4000-8000-000000000001/e7000000-0000-4000-8000-000000000001/orphan.pdf'],
           'old object without a documents row is an orphan; a 2-hour-old one is not (24 h floor)');
 
@@ -169,7 +178,7 @@ insert into public.ai_request_log (user_id, created_at) values
   ('a7000000-0000-4000-8000-000000000001', now() - interval '3 days'),
   ('a7000000-0000-4000-8000-000000000001', now() - interval '10 minutes');
 select pg_temp.as_service();
-select is(public.ops_prune_ai_request_log(24, 1000) >= 1, true, 'old AI log rows are pruned');
+select is(public.ops_prune_ai_request_log(24, 100000) >= 1, true, 'old AI log rows are pruned');
 select pg_temp.as_postgres();
 select is((select count(*)::int from public.ai_request_log where user_id = 'a7000000-0000-4000-8000-000000000001'), 1,
           'rows inside the window are kept');

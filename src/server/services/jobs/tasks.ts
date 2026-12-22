@@ -263,6 +263,6 @@ export const SCHEDULES: Record<CronSchedule, { minIntervalSeconds: number; jobs:
   },
   hourly: {
     minIntervalSeconds: 300,
-    jobs: [["hos_refresh", hosRefreshJob({ maxAgeMinutes: 45, limit: 300 })]],
+    jobs: [["hos_refresh", hosRefreshJob({ maxAgeMinutes: 20, limit: 300 })]],
   },
 };

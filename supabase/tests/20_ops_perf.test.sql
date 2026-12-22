@@ -42,11 +42,19 @@ values ('e7100000-0000-4000-8000-000000000001', 'd7100000-0000-4000-8000-0000000
         ((current_date - 2)::timestamp + interval '2 hours') at time zone app.company_timezone(), 'manual'),
        ('e7100000-0000-4000-8000-000000000003', 'd7100000-0000-4000-8000-000000000001', 'on_duty_not_driving',
         now() - interval '1 second', 'manual');
+-- 600 older fixture events (2.0–2.6 s ago) so the fixture driver alone fills the newest-500
+-- window, whatever other duty events (load-test / e2e data, timestamp ties) exist.
+insert into public.duty_status_events (driver_id, status, started_at, origin)
+select 'd7100000-0000-4000-8000-000000000001',
+       case when i % 2 = 0 then 'on_duty_not_driving' else 'driving' end::public.duty_status,
+       now() - interval '2 seconds' - i * interval '1 millisecond', 'manual'
+  from generate_series(1, 600) i;
 
 select is((select entity_id::text from public.v_recent_activity where kind = 'duty_status' order by occurred_at desc limit 1),
           'e7100000-0000-4000-8000-000000000003', 'the newest duty event heads the duty activity');
-select ok((select count(*) from public.v_recent_activity where kind = 'duty_status') <= 500,
-          'duty-status rows are bounded to the newest 500 events');
+select is((select (count(*), count(*) filter (where driver_id = 'd7100000-0000-4000-8000-000000000001'))::text
+             from public.v_recent_activity where kind = 'duty_status'),
+          '(500,500)', 'duty-status rows are bounded to the newest 500 events');
 select ok((select 'security_invoker=true' = any(reloptions) from pg_class where oid = 'public.v_recent_activity'::regclass),
           'v_recent_activity stays security_invoker');
 

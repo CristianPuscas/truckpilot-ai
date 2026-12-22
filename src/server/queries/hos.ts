@@ -27,7 +27,11 @@ import { requireStaff, type StaffSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
 import { uuidSchema } from "@/lib/validation/common";
-import { computeHosForWindow, hosInputWindowStart } from "@/server/services/hos-window";
+import {
+  computeHosForWindow,
+  historyCoverageStart,
+  hosInputWindowStart,
+} from "@/server/services/hos-window";
 
 /**
  * HOS reads for the fleet board, the driver HOS page and the cycle calculator
@@ -39,6 +43,12 @@ import { computeHosForWindow, hosInputWindowStart } from "@/server/services/hos-
  *   home-terminal timezone when the driver has none or it is invalid).
  * The engine runs live with `now`, so the result is always at least as fresh
  * as any stored snapshot (hos_calculations); nothing here writes.
+ *
+ * Board performance (Phase 7 load test, 512 active drivers): the board loads every
+ * driver's window + prior event in one RPC per 500 drivers (`hos_board_events`,
+ * security invoker → same RLS, same rows) instead of one request per driver, and
+ * reuses a driver's engine result for up to HOS_BOARD_REUSE_MS while that driver's
+ * engine input is byte-for-byte unchanged (see `boardResultFor`).
  */
 
 /** §395.3(a)(3)(ii): driving minutes before the 30-minute break (engine constant). */
@@ -118,16 +128,15 @@ function mapEvent(r: EventRow): HosEvent | null {
   };
 }
 
-/** Effective events with started_at ≥ `fromIso` for the given drivers (paged past max_rows). */
-async function loadWindowEvents(driverIds: string[], fromIso: string): Promise<EventRow[]> {
-  if (driverIds.length === 0) return [];
+/** One driver's effective events with started_at ≥ `fromIso` (paged past max_rows). */
+async function loadWindowEvents(driverId: string, fromIso: string): Promise<EventRow[]> {
   const supabase = await createClient();
   const out: EventRow[] = [];
   for (let offset = 0; ; offset += PAGE) {
     const { data, error } = await supabase
       .from("v_duty_events_effective")
       .select(EVENT_COLUMNS)
-      .in("driver_id", driverIds)
+      .eq("driver_id", driverId)
       .gte("started_at", fromIso)
       .order("started_at", { ascending: true })
       .order("id", { ascending: true })
@@ -155,26 +164,16 @@ async function loadPriorEvent(driverId: string, beforeIso: string): Promise<Even
   return (data as EventRow | null) ?? null;
 }
 
-async function loadEventsByDriver(
-  driverIds: string[],
-  now: number,
-  config: HosRulesetConfig,
-): Promise<Map<string, EventRow[]>> {
+/** One driver's engine rows: the prior event, then the window (the board batches this: `loadBoardEvents`). */
+async function loadDriverEvents(driverId: string, now: number, config: HosRulesetConfig): Promise<EventRow[]> {
   const fromIso = new Date(hosInputWindowStart(now, config)).toISOString();
-  const [rows, priors] = await Promise.all([
-    loadWindowEvents(driverIds, fromIso),
-    Promise.all(driverIds.map((id) => loadPriorEvent(id, fromIso))),
-  ]);
-  const map = new Map<string, EventRow[]>(driverIds.map((id) => [id, []]));
-  driverIds.forEach((id, i) => {
-    const prior = priors[i];
-    if (prior) map.get(id)!.push(prior);
-  });
-  for (const r of rows) map.get(r.driver_id)?.push(r);
-  return map;
+  const [rows, prior] = await Promise.all([loadWindowEvents(driverId, fromIso), loadPriorEvent(driverId, fromIso)]);
+  return prior ? [prior, ...rows] : rows;
 }
 
-function engineEvents(rows: readonly EventRow[]): DutyEventInput[] {
+type EngineRow = Pick<EventRow, "id" | "status" | "started_at" | "special_category" | "adverse_driving">;
+
+function engineEvents(rows: readonly EngineRow[]): DutyEventInput[] {
   return dutyEventsFromRows(
     rows.map((r) => ({
       id: r.id,
@@ -232,6 +231,7 @@ export type HosBoard = {
   total: number;
   /** Counts over the scoped fleet before alert/can-drive/search filters. */
   summary: Record<HosAlertLevel | "no_data" | "can_drive" | "drivers", number>;
+  /** Oldest calculation time among the rows (rows may reuse a result ≤ HOS_BOARD_REUSE_MS old). */
   asOf: string;
   config: HosRulesetConfig;
   homeTerminalTimezone: string;
@@ -247,32 +247,240 @@ type BoardDriver = {
   employment_status: string;
 };
 
+const DRIVER_COLUMNS = "id, full_name, driver_code, timezone, dispatcher_id, dispatcher_name, employment_status";
+
+/** Active drivers in scope, by name (paged past max_rows). */
+async function loadBoardDrivers(scope: HosBoardParams["scope"], userId: string): Promise<BoardDriver[]> {
+  const supabase = await createClient();
+  const out: BoardDriver[] = [];
+  for (let offset = 0; ; offset += PAGE) {
+    let query = supabase
+      .from("v_drivers_list")
+      .select(DRIVER_COLUMNS)
+      // The board is "every active driver": on-leave / inactive / terminated drivers are not counted.
+      .eq("employment_status", "active");
+    if (scope === "mine") query = query.eq("dispatcher_id", userId);
+    const { data, error } = await query
+      .order("full_name")
+      .order("id")
+      .range(offset, offset + PAGE - 1);
+    if (error) throw new Error(`drivers: ${error.message}`);
+    out.push(...((data ?? []) as BoardDriver[]));
+    if (!data || data.length < PAGE) break;
+  }
+  return out;
+}
+
+/** What the board needs of an effective event (engine input + the "last event" cell). */
+export type BoardEventRow = Pick<
+  EventRow,
+  "id" | "driver_id" | "status" | "started_at" | "special_category" | "adverse_driving" | "origin"
+>;
+
+/** One `hos_board_events` element: [id, status, started_at, special_category, adverse_driving, origin]. */
+type BoardEventTuple = [
+  EventRow["id"],
+  EventRow["status"],
+  EventRow["started_at"],
+  EventRow["special_category"],
+  EventRow["adverse_driving"],
+  EventRow["origin"],
+];
+
+/** Driver ids per `hos_board_events` call: one result row per driver, far below max_rows. */
+export const HOS_BOARD_RPC_CHUNK = 500;
+
+/**
+ * Every driver's engine rows for the board: the last effective event before `fromIso`
+ * followed by every effective event from `fromIso`, ordered by (started_at, id) — the same
+ * rows `loadWindowEvents` + `loadPriorEvent` return for one driver, in one round trip per
+ * 500 drivers. Ids go in the POST body (a long `in.(…)` list exceeds the gateway's URI limit).
+ */
+async function loadBoardEvents(driverIds: string[], fromIso: string): Promise<Map<string, BoardEventRow[]>> {
+  const map = new Map<string, BoardEventRow[]>(driverIds.map((id) => [id, []]));
+  if (driverIds.length === 0) return map;
+  const supabase = await createClient();
+  const chunks: string[][] = [];
+  for (let i = 0; i < driverIds.length; i += HOS_BOARD_RPC_CHUNK) chunks.push(driverIds.slice(i, i + HOS_BOARD_RPC_CHUNK));
+  const results = await Promise.all(
+    chunks.map((ids) => supabase.rpc("hos_board_events", { p_driver_ids: ids, p_from: fromIso })),
+  );
+  for (const { data, error } of results) {
+    if (error) throw new Error(`duty events: ${error.message}`);
+    for (const r of data ?? []) {
+      const rows = map.get(r.driver_id);
+      if (!rows) continue;
+      // `events` is generated as Json: a json_agg of BoardEventTuple (see the migration).
+      const events = (r.events ?? []) as BoardEventTuple[];
+      for (const [id, status, started_at, special_category, adverse_driving, origin] of events) {
+        rows.push({ id, driver_id: r.driver_id, status, started_at, special_category, adverse_driving, origin });
+      }
+    }
+  }
+  return map;
+}
+
+// ---------------------------------------------------------------------------
+// Board result reuse
+// ---------------------------------------------------------------------------
+/**
+ * How long a driver's board result may be reused. Only while the driver's engine input is
+ * identical (same effective rows, timezone, HOS settings and history coverage) and no row
+ * starts after the reused calculation time; any new, corrected or voided event, settings
+ * change or window shift recomputes that driver at once. A reused row is exactly
+ * `computeHos` at its own `asOf` (≤ 30 s old; the board shows the oldest `asOf`). Reuse is
+ * per server process; the driver page, cycle calculator and snapshots always run live.
+ */
+export const HOS_BOARD_REUSE_MS = 30_000;
+/** Upper bound on cached drivers per process. */
+const HOS_BOARD_CACHE_MAX = 5_000;
+
+type BoardResult = HosBoardRow["result"];
+type BoardCacheEntry = {
+  timezone: string;
+  configKey: string;
+  coverageStart: number | null;
+  rows: readonly BoardEventRow[];
+  computedAt: number;
+  result: BoardResult;
+};
+const boardResultCache = new Map<string, BoardCacheEntry>();
+
+/** Test hook: forget every reused board result. */
+export function clearHosBoardResultCache(): void {
+  boardResultCache.clear();
+}
+
+/**
+ * A driver's reuse limit: between half and all of HOS_BOARD_REUSE_MS, fixed per driver, so
+ * the results one cold board computed together expire spread over 15 s instead of all at
+ * once (under steady traffic each request recomputes a few drivers, not the whole fleet).
+ */
+export function boardReuseLimitMs(driverId: string): number {
+  let h = 0x811c9dc5; // FNV-1a, then a final avalanche
+  for (let i = 0; i < driverId.length; i += 1) h = Math.imul(h ^ driverId.charCodeAt(i), 0x01000193);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = (h ^ (h >>> 13)) >>> 0;
+  return HOS_BOARD_REUSE_MS / 2 + Math.floor(((h % 1024) / 1023) * (HOS_BOARD_REUSE_MS / 2));
+}
+
+function boardResult(r: HosResult): BoardResult {
+  return {
+    currentStatus: r.currentStatus,
+    currentStatusSince: r.currentStatusSince,
+    currentSpecialCategory: r.currentSpecialCategory,
+    canDrive: r.canDrive,
+    limitingFactor: r.limitingFactor,
+    alertLevel: r.alertLevel,
+    clocks: r.clocks,
+    timestamps: r.timestamps,
+    blockers: r.blockers,
+    nextReset: r.nextReset,
+    inputHash: r.inputHash,
+    asOf: r.asOf,
+    limits: {
+      driveMin: r.shift.driveLimitMin,
+      windowMin: r.shift.windowLimitMin,
+      breakAfterDrivingMin: BREAK_AFTER_DRIVING_MIN,
+      cycleMin: r.cycle.limitMin,
+    },
+    violationCount: r.violations.length,
+    dataIssueCount: r.dataQuality.filter((i) => i.severity !== "info").length,
+    headline: r.explain.headline,
+  };
+}
+
+/** Same engine input rows: id, status, start, special category and adverse flag, in order. */
+function sameEngineRows(a: readonly BoardEventRow[], b: readonly BoardEventRow[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i]!;
+    const y = b[i]!;
+    if (
+      x.id !== y.id ||
+      x.status !== y.status ||
+      x.started_at !== y.started_at ||
+      x.special_category !== y.special_category ||
+      x.adverse_driving !== y.adverse_driving
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * The board result for one driver at `now`: `computeHosForWindow` on the driver's window
+ * rows, or the result of an earlier board request (within the driver's reuse limit) whose
+ * engine input was identical — everything the calculation reads besides `now`: timezone,
+ * settings, history coverage and each row's id/status/start/category/adverse flag. A row
+ * that started after the earlier calculation (future-dated when it ran) forces a recompute.
+ */
+function boardResultFor(
+  driverId: string,
+  rows: readonly BoardEventRow[],
+  ctx: { now: number; timezone: string; config: HosRulesetConfig; configKey: string; windowStart: number },
+): BoardResult {
+  const coverageStart = historyCoverageStart(rows, ctx.windowStart);
+  const hit = boardResultCache.get(driverId);
+  if (
+    hit &&
+    hit.computedAt <= ctx.now &&
+    ctx.now - hit.computedAt <= boardReuseLimitMs(driverId) &&
+    hit.timezone === ctx.timezone &&
+    hit.configKey === ctx.configKey &&
+    hit.coverageStart === coverageStart &&
+    sameEngineRows(hit.rows, rows) &&
+    !rows.some((r) => Date.parse(r.started_at) > hit.computedAt)
+  ) {
+    return hit.result;
+  }
+  const result = boardResult(
+    computeHosForWindow({ events: engineEvents(rows), now: ctx.now, timezone: ctx.timezone, config: ctx.config }, rows),
+  );
+  boardResultCache.delete(driverId); // re-insert: Map order = oldest first for eviction
+  boardResultCache.set(driverId, {
+    timezone: ctx.timezone,
+    configKey: ctx.configKey,
+    coverageStart,
+    rows,
+    computedAt: ctx.now,
+    result,
+  });
+  return result;
+}
+
+function pruneBoardResultCache(now: number): void {
+  for (const [id, entry] of boardResultCache) {
+    if (now - entry.computedAt > HOS_BOARD_REUSE_MS || entry.computedAt > now) boardResultCache.delete(id);
+  }
+  while (boardResultCache.size > HOS_BOARD_CACHE_MAX) {
+    const oldest = boardResultCache.keys().next().value;
+    if (oldest === undefined) break;
+    boardResultCache.delete(oldest);
+  }
+}
+
 export async function getHosBoard(params: HosBoardParams): Promise<HosBoard> {
   const staff = await requireStaff();
   const settings = await getHosSettings();
-  const supabase = await createClient();
-  let query = supabase
-    .from("v_drivers_list")
-    .select("id, full_name, driver_code, timezone, dispatcher_id, dispatcher_name, employment_status")
-    // The board is "every active driver": on-leave / inactive / terminated drivers are not counted.
-    .eq("employment_status", "active")
-    .order("full_name");
-  if (params.scope === "mine") query = query.eq("dispatcher_id", staff.userId);
-  const { data, error } = await query;
-  if (error) throw new Error(`drivers: ${error.message}`);
-  const drivers = (data ?? []) as BoardDriver[];
+  const drivers = await loadBoardDrivers(params.scope, staff.userId);
 
   const now = Date.now();
-  const events = await loadEventsByDriver(
+  const windowStart = hosInputWindowStart(now, settings.config);
+  const events = await loadBoardEvents(
     drivers.map((d) => d.id),
-    now,
-    settings.config,
+    new Date(windowStart).toISOString(),
   );
 
+  pruneBoardResultCache(now);
+  const ctx = { now, config: settings.config, configKey: JSON.stringify(settings.config), windowStart };
+  let asOf = now;
   const all: HosBoardRow[] = drivers.map((d) => {
     const rows = events.get(d.id) ?? [];
     const tz = driverTimezone(d.timezone, settings.homeTerminalTimezone);
-    const r = computeHosForWindow({ events: engineEvents(rows), now, timezone: tz, config: settings.config }, rows);
+    const result = boardResultFor(d.id, rows, { ...ctx, timezone: tz });
+    asOf = Math.min(asOf, Date.parse(result.asOf));
     const last = rows.length ? rows.reduce((a, b) => (b.started_at > a.started_at ? b : a)) : null;
     return {
       driverId: d.id,
@@ -281,31 +489,9 @@ export async function getHosBoard(params: HosBoardParams): Promise<HosBoard> {
       timezone: tz,
       dispatcherName: d.dispatcher_name,
       employmentStatus: d.employment_status,
-      hasData: r.currentStatus !== null,
+      hasData: result.currentStatus !== null,
       lastEvent: last?.status ? { status: last.status, startedAt: last.started_at, origin: last.origin } : null,
-      result: {
-        currentStatus: r.currentStatus,
-        currentStatusSince: r.currentStatusSince,
-        currentSpecialCategory: r.currentSpecialCategory,
-        canDrive: r.canDrive,
-        limitingFactor: r.limitingFactor,
-        alertLevel: r.alertLevel,
-        clocks: r.clocks,
-        timestamps: r.timestamps,
-        blockers: r.blockers,
-        nextReset: r.nextReset,
-        inputHash: r.inputHash,
-        asOf: r.asOf,
-        limits: {
-          driveMin: r.shift.driveLimitMin,
-          windowMin: r.shift.windowLimitMin,
-          breakAfterDrivingMin: BREAK_AFTER_DRIVING_MIN,
-          cycleMin: r.cycle.limitMin,
-        },
-        violationCount: r.violations.length,
-        dataIssueCount: r.dataQuality.filter((i) => i.severity !== "info").length,
-        headline: r.explain.headline,
-      },
+      result,
     };
   });
 
@@ -370,7 +556,7 @@ export async function getHosBoard(params: HosBoardParams): Promise<HosBoard> {
     rows: filtered.slice(start, start + params.pageSize),
     total: filtered.length,
     summary,
-    asOf: new Date(now).toISOString(),
+    asOf: new Date(asOf).toISOString(),
     config: settings.config,
     homeTerminalTimezone: settings.homeTerminalTimezone,
   };
@@ -403,7 +589,7 @@ export const loadDriverHosInput = cache(async (driverId: string): Promise<Driver
   const d = data as BoardDriver;
   const tz = driverTimezone(d.timezone, settings.homeTerminalTimezone);
   const now = Date.now();
-  const rows = (await loadEventsByDriver([d.id], now, settings.config)).get(d.id) ?? [];
+  const rows = await loadDriverEvents(d.id, now, settings.config);
   return {
     driver: {
       id: d.id,

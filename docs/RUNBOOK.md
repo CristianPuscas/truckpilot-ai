@@ -130,6 +130,9 @@ The bucket must stay **private** (documents are served through short-lived signe
 | `APP_URL` | `https://<app-domain>` (no trailing slash) | server-only |
 | `CRON_SECRET` | output of `openssl rand -hex 32` | **server-only secret** — mark *Sensitive* |
 | `ANTHROPIC_API_KEY` | `<Anthropic API key>` (optional, §6) | **server-only secret** — mark *Sensitive* |
+| `LOGIN_MAX_FAILURES` | optional; default `5` (1–100) failed sign-ins per email + client IP before throttling | server-only (not secret) |
+| `LOGIN_WINDOW_MINUTES` | optional; default `15` (1–1440) throttling window | server-only (not secret) |
+| `SESSION_IDLE_TIMEOUT_MINUTES` | optional; default `720` (12 h); `0` turns the idle sign-out off | server-only (not secret) |
 
 Never set `BOOTSTRAP_ADMIN_*`, `DEMO_USER_PASSWORD` or any `E2E_*` / `AI_EVAL_*`
 variable on Vercel: they are for scripts run from a workstation.
@@ -160,7 +163,7 @@ browser session) gets `401`. Crons run on **production deployments only**.
 | Route | Jobs | Schedule |
 |---|---|---|
 | `/api/cron/daily` | `hos_refresh` (held-violation re-check + stale snapshots, ≤ 500 drivers), `document_expiry_alerts` (documents, CDL, medical card → admin + safety notifications, deduped), `prune_hos_snapshots` (keep each driver's latest + 30 days; warning/out-of-hours/violation snapshots 400 days; never ones a violation references; never violations or audit logs), `purge_upload_intents` (expired intents + their never-finalized objects), `purge_orphan_objects` (documents-bucket objects with no documents row and no live intent, older than 24 h, removed through the Storage API), `prune_ai_request_log` (rate-limit rows older than 24 h) | daily (vercel.json) |
-| `/api/cron/hourly` | `hos_refresh` only (re-check + snapshots older than 45 min, ≤ 300 drivers) | optional, see below |
+| `/api/cron/hourly` | `hos_refresh` only (re-check + snapshots older than 20 min, ≤ 300 drivers; the dashboard counts snapshots ≤ 30 min old as current, so after each run every refreshed driver is current) | optional, see below |
 
 **Hobby plan:** only daily crons are allowed (and the exact minute is not guaranteed
 within the hour), so `vercel.json` schedules only the daily route. Held HOS violations
@@ -410,7 +413,7 @@ duty events, 181k snapshots, 3 concurrent clients; ms):
 |---|---|---|
 | `/dashboard` full page p50 / p95 | 2347 / 3400 | **506 / 658** (target p95 < 1500) |
 | `/dashboard` with 500 stale snapshots (inline recompute of 100) | 1925 / 2218 | 1548 / 1593 |
-| `/hos` board full page p50 / p95 | 5729 / 9094 | 4032 / 5750 (computes every driver live — follow-up) |
+| `/hos` board full page p50 / p95 | 5729 / 9094 | 4032 / 5750 (computed every driver live; see the second table) |
 | `get_dashboard_stats` RPC p50 / p95 | 419 / 870 | 27 / 42 |
 | `report_hos_usage` 30 days p50 / p95 | 1282 / 2177 | 612 / 796 |
 | `report_hos_usage` 90 days p50 / p95 | 7118 / 8008 (1 of 5 hit the statement timeout) | 1218 / 1438 |
@@ -420,3 +423,19 @@ The migration rewrote `v_driver_hos_latest` (one index probe per driver instead 
 DISTINCT ON over every snapshot), bounded the duty-event branch of `v_recent_activity`
 to the newest 500 events, and made `app.report_duty_by_day` expand each duty segment
 only to the days it touches; results were verified identical on the load dataset.
+
+Second pass (`20261226000700_perf_hos_board` + service changes; same dataset and setup):
+
+| Measurement | Before | After |
+|---|---|---|
+| `/hos` board full page p95 | error page — the board's `driver_id=in.(<512 ids>)` read failed with "URI too long" (the old ok-check counted that 200 page as a success) | **516** |
+| `/dashboard` full page p95 | 658 | **495** |
+
+Changes: the board loads every driver's engine input with one `hos_board_events` RPC per
+500 drivers (ids in the POST body) instead of an `in.(…)` URL plus one prior-event request
+per driver, and reuses a driver's board result for 15–30 s while its engine input is
+identical (docs/HOS_ENGINE.md, service notes); the dashboard recomputes at most 20 stale
+drivers inline per load (the cron job does the rest). `scripts/load-test.ts` now counts a
+page as ok only with HTTP 200, no error page / failed-section marker ("could not be
+loaded", "couldn't load", `data-dgst`) and its real content (dashboard stat cards and
+driver table; at least one `/hos` board row with an engine `data-as-of`).

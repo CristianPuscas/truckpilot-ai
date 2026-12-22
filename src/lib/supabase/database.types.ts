@@ -3171,6 +3171,13 @@ export type Database = {
           last_reviewed_through: string;
         }[];
       };
+      hos_board_events: {
+        Args: { p_driver_ids: string[]; p_from: string };
+        Returns: {
+          driver_id: string;
+          events: Json;
+        }[];
+      };
       hos_insert_notifications: { Args: { p_rows: Json }; Returns: number };
       hos_stale_drivers: {
         Args: { p_driver_ids?: string[]; p_limit?: number; p_max_age_minutes?: number };

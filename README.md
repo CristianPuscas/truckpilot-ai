@@ -78,6 +78,10 @@ assistant, monitoring, incidents, key rotation and restores — is
   held-violation re-check, document/CDL/medical expiry alerts, snapshot pruning, upload
   intent and orphan-object cleanup, AI log pruning). `/api/cron/hourly` (HOS refresh
   only) can be added on Vercel Pro. Both require `Authorization: Bearer $CRON_SECRET`.
+- Optional security tuning (defaults apply when unset; see [docs/SECURITY.md](docs/SECURITY.md)):
+  `LOGIN_MAX_FAILURES` (failed sign-ins per email + IP before throttling, default 5),
+  `LOGIN_WINDOW_MINUTES` (throttling window, default 15) and
+  `SESSION_IDLE_TIMEOUT_MINUTES` (idle sign-out, default 720 = 12 h; 0 = off).
 - Production deployments validate their environment at startup and refuse to start on
   a misconfiguration (variable names only are logged), see `src/instrumentation.ts`.
 - The demo seed (`supabase/seed.sql`, `npm run seed:demo-users`) is **never** run in
