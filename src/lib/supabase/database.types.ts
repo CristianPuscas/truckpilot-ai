@@ -1609,6 +1609,7 @@ export type Database = {
           document_id: string | null;
           driver_id: string | null;
           id: string;
+          load_id: string | null;
           opened_at: string;
           opened_by: string;
           outcome: Database["public"]["Enums"]["safety_review_outcome"] | null;
@@ -1631,6 +1632,7 @@ export type Database = {
           document_id?: string | null;
           driver_id?: string | null;
           id?: string;
+          load_id?: string | null;
           opened_at?: string;
           opened_by?: string;
           outcome?: Database["public"]["Enums"]["safety_review_outcome"] | null;
@@ -1652,6 +1654,7 @@ export type Database = {
           document_id?: string | null;
           driver_id?: string | null;
           id?: string;
+          load_id?: string | null;
           opened_at?: string;
           opened_by?: string;
           outcome?: Database["public"]["Enums"]["safety_review_outcome"] | null;
@@ -1719,6 +1722,41 @@ export type Database = {
             columns: ["driver_id"];
             isOneToOne: false;
             referencedRelation: "v_drivers_list";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "safety_reviews_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "loads";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "safety_reviews_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_driver_current_status";
+            referencedColumns: ["active_load_id"];
+          },
+          {
+            foreignKeyName: "safety_reviews_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_drivers_list";
+            referencedColumns: ["active_load_id"];
+          },
+          {
+            foreignKeyName: "safety_reviews_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_loads_current";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "safety_reviews_load_id_fkey";
+            columns: ["load_id"];
+            isOneToOne: false;
+            referencedRelation: "v_loads_list";
             referencedColumns: ["id"];
           },
           {
@@ -2890,6 +2928,17 @@ export type Database = {
           on_duty_hours: number;
         }[];
       };
+      get_safety_log_reviews_due: {
+        Args: { p_days?: number };
+        Returns: {
+          driver_code: string;
+          driver_id: string;
+          events_in_window: number;
+          full_name: string;
+          last_event_at: string;
+          last_reviewed_through: string;
+        }[];
+      };
       hos_insert_notifications: { Args: { p_rows: Json }; Returns: number };
       hos_stale_drivers: {
         Args: { p_driver_ids?: string[]; p_limit?: number; p_max_age_minutes?: number };
@@ -2909,6 +2958,107 @@ export type Database = {
       log_audit_event: {
         Args: { p_action: string; p_context?: Json; p_record_id?: string; p_table?: string };
         Returns: number;
+      };
+      report_compliance_events: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          category: string;
+          event_type: string;
+          events: number;
+          outcome: string;
+        }[];
+      };
+      report_delivery_performance: {
+        Args: { p_from: string; p_grace_minutes?: number; p_to: string };
+        Returns: {
+          actual_delivery_at: string;
+          broker_name: string;
+          delivery_at: string;
+          driver_id: string;
+          driver_label: string;
+          load_id: string;
+          load_number: string;
+          minutes_late: number;
+          on_time: boolean;
+        }[];
+      };
+      report_driver_activity: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          drive_hours: number;
+          driver_code: string;
+          driver_id: string;
+          driver_name: string;
+          employment_status: Database["public"]["Enums"]["employment_status"];
+          loaded_miles: number;
+          loads_delivered: number;
+          off_duty_hours: number;
+          on_duty_hours: number;
+          on_duty_total_hours: number;
+          sleeper_hours: number;
+        }[];
+      };
+      report_hos_usage: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          avg_drive_hours: number;
+          avg_on_duty_hours: number;
+          days_in_range: number;
+          days_worked: number;
+          drive_hours: number;
+          driver_code: string;
+          driver_id: string;
+          driver_name: string;
+          hos_violations: number;
+          max_drive_hours: number;
+          max_on_duty_hours: number;
+          min_cycle_remaining_min: number;
+          min_drive_remaining_min: number;
+          near_limit: boolean;
+          on_duty_total_hours: number;
+          snapshots: number;
+          warning_snapshots: number;
+        }[];
+      };
+      report_load_performance: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          avg_actual_transit_hours: number;
+          avg_planned_transit_hours: number;
+          delivered_with_actuals: number;
+          loaded_miles: number;
+          loads: number;
+          revenue_cents: number;
+          status: Database["public"]["Enums"]["load_status"];
+        }[];
+      };
+      report_miles_driven: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          deadhead_miles: number;
+          dimension: string;
+          loaded_miles: number;
+          loads: number;
+          loads_missing_deadhead: number;
+          loads_missing_miles: number;
+          subject_id: string;
+          subject_label: string;
+          total_miles: number;
+        }[];
+      };
+      report_revenue: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          avg_revenue_cents: number;
+          dimension: string;
+          loaded_miles: number;
+          loads: number;
+          loads_with_miles: number;
+          revenue_cents: number;
+          revenue_per_mile: number;
+          subject_id: string;
+          subject_label: string;
+        }[];
       };
       review_duty_correction: {
         Args: {
